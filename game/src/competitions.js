@@ -1,56 +1,98 @@
-import { OPPONENT_CLUBS } from './config.js';
+import { CUP_PRESETS, LEAGUE_PRESETS, OPPONENT_CLUBS } from './config.js';
 import { createSeededRng } from './random.js';
 
 export function createCompetitionManager() {
   const rng = createSeededRng(20261210);
 
-  const cupRounds = [
-    { roundName: 'QUARTERFINAL', opponentId: 'aurora', reward: 3.0 },
-    { roundName: 'SEMIFINAL', opponentId: 'valkyrie', reward: 4.5 },
-    { roundName: 'GRAND FINAL', opponentId: 'apex', reward: 8.0 },
-  ];
-
-  const leagueTable = [
-    { id: 'solaris', name: 'SOLARIS FC', mp: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 },
-    { id: 'aurora', name: 'AURORA UTD', mp: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 },
-    { id: 'valkyrie', name: 'VALKYRIE SC', mp: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 },
-    { id: 'titan', name: 'TITAN FC', mp: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 },
-    { id: 'apex', name: 'APEX ATHLETIC', mp: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 },
-  ];
-
-  const leagueSchedule = ['aurora', 'valkyrie', 'titan', 'apex'];
-
   const state = {
     mode: 'quick', // 'quick' | 'cup' | 'league'
     selectedOpponentId: 'aurora',
+    selectedLeagueId: 'england',
+    selectedCupId: 'champions',
+    homeClubName: 'SOLARIS FC',
     cupStage: 0,
     cupTrophies: 0,
-    cupStatus: 'ACTIVE',
     leagueMatchday: 0,
     leagueTitles: 0,
-    table: leagueTable,
+    table: [],
   };
 
+  function getSelectedLeague() {
+    return LEAGUE_PRESETS.find((l) => l.id === state.selectedLeagueId) ?? LEAGUE_PRESETS[0];
+  }
+
+  function getSelectedCup() {
+    return CUP_PRESETS.find((c) => c.id === state.selectedCupId) ?? CUP_PRESETS[0];
+  }
+
+  function rebuildLeagueTable() {
+    const league = getSelectedLeague();
+    state.leagueMatchday = 0;
+    state.table = [
+      { id: 'home', name: state.homeClubName, mp: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 },
+      ...league.clubs.map((c) => ({
+        id: c.id,
+        name: c.name,
+        mp: 0,
+        w: 0,
+        d: 0,
+        l: 0,
+        gf: 0,
+        ga: 0,
+        pts: 0,
+      })),
+    ];
+  }
+
+  rebuildLeagueTable();
+
+  function setHomeClubName(name) {
+    state.homeClubName = name;
+    const row = state.table.find((r) => r.id === 'home');
+    if (row) row.name = name;
+  }
+
+  function setLeague(leagueId) {
+    if (LEAGUE_PRESETS.some((l) => l.id === leagueId)) {
+      state.selectedLeagueId = leagueId;
+      rebuildLeagueTable();
+    }
+  }
+
+  function setCup(cupId) {
+    if (CUP_PRESETS.some((c) => c.id === cupId)) {
+      state.selectedCupId = cupId;
+      state.cupStage = 0;
+    }
+  }
+
   function getClubById(id) {
-    return OPPONENT_CLUBS.find((c) => c.id === id) ?? OPPONENT_CLUBS[0];
+    for (const c of OPPONENT_CLUBS) if (c.id === id) return c;
+    for (const l of LEAGUE_PRESETS) {
+      const found = l.clubs.find((c) => c.id === id);
+      if (found) return found;
+    }
+    return OPPONENT_CLUBS[0];
   }
 
   function getActiveFixture() {
     if (state.mode === 'cup') {
-      const round = cupRounds[Math.min(state.cupStage, cupRounds.length - 1)];
+      const cup = getSelectedCup();
+      const round = cup.rounds[Math.min(state.cupStage, cup.rounds.length - 1)];
       return {
         mode: 'cup',
-        label: `STRIKER CUP • ${round.roundName}`,
-        opponent: getClubById(round.opponentId),
+        label: `${cup.name} • ${round.roundName}`,
+        opponent: round.club,
         bonusReward: round.reward,
       };
     }
     if (state.mode === 'league') {
-      const oppId = leagueSchedule[state.leagueMatchday % leagueSchedule.length];
+      const league = getSelectedLeague();
+      const opp = league.clubs[state.leagueMatchday % league.clubs.length];
       return {
         mode: 'league',
-        label: `PREMIER LEAGUE • MATCHDAY ${state.leagueMatchday + 1}/${leagueSchedule.length}`,
-        opponent: getClubById(oppId),
+        label: `${league.name} • MATCHDAY ${state.leagueMatchday + 1}/${league.clubs.length}`,
+        opponent: opp,
         bonusReward: 2.5,
       };
     }
@@ -90,26 +132,27 @@ export function createCompetitionManager() {
     let extraBonus = 0;
 
     if (fixture.mode === 'cup') {
+      const cup = getSelectedCup();
       if (homeGoals >= awayGoals) {
         extraBonus = fixture.bonusReward;
-        if (state.cupStage >= cupRounds.length - 1) {
+        if (state.cupStage >= cup.rounds.length - 1) {
           state.cupTrophies += 1;
           state.cupStage = 0;
-          summary = `CHAMPIONS! STRIKER CUP WON (+$${extraBonus.toFixed(1)}M)`;
+          summary = `CHAMPIONS! ${cup.name} WON (+$${extraBonus.toFixed(1)}M)`;
         } else {
           state.cupStage += 1;
-          summary = `ADVANCED TO ${cupRounds[state.cupStage].roundName} (+$${extraBonus.toFixed(1)}M)`;
+          summary = `ADVANCED TO ${cup.rounds[state.cupStage].roundName} (+$${extraBonus.toFixed(1)}M)`;
         }
       } else {
         state.cupStage = 0;
-        summary = 'ELIMINATED FROM CUP — NEW BRACKET READY';
+        summary = `ELIMINATED FROM ${cup.name} — NEW BRACKET READY`;
       }
     } else if (fixture.mode === 'league') {
-      applyTableRow('solaris', homeGoals, awayGoals);
+      const league = getSelectedLeague();
+      applyTableRow('home', homeGoals, awayGoals);
       applyTableRow(fixture.opponent.id, awayGoals, homeGoals);
 
-      // Simulate other league clubs cleanly on the same matchday
-      const others = state.table.filter((r) => r.id !== 'solaris' && r.id !== fixture.opponent.id);
+      const others = state.table.filter((r) => r.id !== 'home' && r.id !== fixture.opponent.id);
       if (others.length >= 2) {
         const g1 = rng.int(0, 3);
         const g2 = rng.int(0, 3);
@@ -120,21 +163,18 @@ export function createCompetitionManager() {
 
       state.leagueMatchday += 1;
       if (homeGoals > awayGoals) extraBonus = fixture.bonusReward;
-      if (state.leagueMatchday >= leagueSchedule.length) {
-        const rank = state.table.findIndex((r) => r.id === 'solaris') + 1;
+      if (state.leagueMatchday >= league.clubs.length) {
+        const rank = state.table.findIndex((r) => r.id === 'home') + 1;
         if (rank === 1) {
           state.leagueTitles += 1;
-          extraBonus += 6.0;
-          summary = `LEAGUE CHAMPIONS (#1)! +$${extraBonus.toFixed(1)}M PRIZE`;
+          extraBonus += 6.5;
+          summary = `${league.name} CHAMPIONS (#1)! +$${extraBonus.toFixed(1)}M`;
         } else {
-          summary = `SEASON COMPLETE — FINISHED #${rank} IN TABLE`;
+          summary = `SEASON COMPLETE — FINISHED #${rank} IN ${league.name}`;
         }
-        state.leagueMatchday = 0;
-        for (const r of state.table) {
-          r.mp = 0; r.w = 0; r.d = 0; r.l = 0; r.gf = 0; r.ga = 0; r.pts = 0;
-        }
+        rebuildLeagueTable();
       } else {
-        summary = `LEAGUE MATCHDAY RECORDED (${homeGoals > awayGoals ? '+3 PTS' : homeGoals === awayGoals ? '+1 PT' : '0 PTS'})`;
+        summary = `${league.name}: ${homeGoals > awayGoals ? '+3 PTS' : homeGoals === awayGoals ? '+1 PT' : '0 PTS'}`;
       }
     }
 
@@ -143,9 +183,13 @@ export function createCompetitionManager() {
 
   return {
     state,
-    cupRounds,
+    getSelectedLeague,
+    getSelectedCup,
     getActiveFixture,
     recordMatchResult,
+    setHomeClubName,
+    setLeague,
+    setCup,
     setMode(mode) { state.mode = mode; },
     setOpponent(id) { state.selectedOpponentId = id; },
   };

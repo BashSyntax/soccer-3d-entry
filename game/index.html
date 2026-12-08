@@ -21,12 +21,12 @@
     <div id="match-hud-layer" class="hidden">
       <header id="scoreboard-bar" class="hud-panel">
         <div class="team-pill home-pill">
-          <img id="home-portrait" class="captain-avatar" src="./assets/solaris-captain.png" alt="Solaris FC Captain" />
+          <img id="home-portrait" class="captain-avatar" src="./assets/solaris-captain.png" alt="Club Captain" />
           <div class="team-meta">
-            <span class="team-tag">SOL</span>
-            <span class="team-full">SOLARIS FC</span>
+            <span class="team-tag"><span id="home-badge-hud">★</span> <span id="home-tag">SOL</span></span>
+            <span id="home-full" class="team-full">SOLARIS FC</span>
           </div>
-          <div class="kit-swatch home-swatch"></div>
+          <div id="home-swatch" class="kit-swatch home-swatch"></div>
         </div>
 
         <div class="score-center">
@@ -104,9 +104,9 @@
       <div class="pes-container">
         <header class="hub-topbar pes-topbar">
           <div class="hub-brand">
-            <img class="hub-logo-avatar" src="./assets/solaris-captain.png" alt="Solaris FC" />
+            <div id="menu-club-badge" class="club-crest-emblem">★</div>
             <div>
-              <div class="modal-kicker">STRIKER DOME CHAMPIONSHIP EDITION • 2026</div>
+              <div id="menu-club-title" class="modal-kicker">SOLARIS FC • ENGLAND</div>
               <h1 class="hub-title">STRIKER DOME <span class="accent-gold">3D</span></h1>
             </div>
           </div>
@@ -123,9 +123,10 @@
           </div>
         </header>
 
-        <nav class="hub-nav pes-nav">
+        <nav class="hub-nav pes-nav-6">
           <button class="hub-tab active" data-hub="home" type="button">MAIN MENU</button>
           <button class="hub-tab" data-hub="matchday" type="button">KICK OFF</button>
+          <button class="hub-tab" data-hub="club" type="button">MY CLUB &amp; KIT</button>
           <button class="hub-tab" data-hub="squad" type="button">GAME PLAN &amp; SQUAD</button>
           <button class="hub-tab" data-hub="competitions" type="button">CUP &amp; LEAGUE</button>
           <button class="hub-tab" data-hub="market" type="button">TRANSFERS &amp; AUCTION</button>
@@ -146,15 +147,15 @@
 
             <div class="pes-right-tiles">
               <button class="pes-tile tile-cup" data-goto="competitions" type="button">
-                <div class="tile-badge">KNOCKOUT TOURNAMENT</div>
-                <div class="tile-title">STRIKER CUP</div>
-                <div class="tile-desc">Quarterfinal → Semifinal → Grand Final trophy run.</div>
+                <div class="tile-badge">ENGLAND • GERMANY • SPAIN • ITALY • IDN</div>
+                <div class="tile-title">LEAGUES &amp; CUPS</div>
+                <div class="tile-desc">Choose National Leagues, Champions Cup, or World Nations Cup.</div>
               </button>
 
-              <button class="pes-tile tile-league" data-goto="competitions" type="button">
-                <div class="tile-badge">SEASON TABLE</div>
-                <div class="tile-title">PREMIER LEAGUE</div>
-                <div class="tile-desc">5-club title race with points, goal difference &amp; prize money.</div>
+              <button class="pes-tile tile-league" data-goto="club" type="button">
+                <div class="tile-badge">CUSTOMIZE IDENTITY</div>
+                <div class="tile-title">MY CLUB &amp; KIT</div>
+                <div class="tile-desc">Name your club, pick Nation, Crest Badge, and 3D Home Jersey.</div>
               </button>
 
               <button class="pes-tile tile-squad" data-goto="squad" type="button">
@@ -216,8 +217,8 @@
               <div id="fixture-mode-label" class="modal-kicker">EXHIBITION QUICK MATCH</div>
               <div class="matchup-preview compact-matchup">
                 <div class="club-preview">
-                  <img class="preview-portrait" src="./assets/solaris-captain.png" alt="Solaris FC" />
-                  <div class="club-name home-text">SOLARIS FC</div>
+                  <img class="preview-portrait" src="./assets/solaris-captain.png" alt="Club Captain" />
+                  <div id="fixture-home-name" class="club-name home-text">★ SOLARIS FC</div>
                   <div id="fixture-home-tactic" class="club-sub">1-2-1 BALANCED • PRO</div>
                 </div>
                 <div class="vs-pill">VS</div>
@@ -231,6 +232,78 @@
                 Hold <strong>RMB / K</strong> for a curved 3D rising shot arc, press <strong>LMB / J</strong> to pass, <strong>E</strong> to press, and <strong>F</strong> for a skill feint.
               </p>
               <button id="btn-kickoff" class="primary-btn wide-btn" type="button">KICK OFF MATCH</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 1B: MY CLUB & 3D KIT EDITOR -->
+        <section id="hub-pane-club" class="hub-pane hidden">
+          <div class="matchday-grid">
+            <div class="panel-box">
+              <div class="section-heading">1. CLUB NAME &amp; 3-LETTER CODE</div>
+              <div class="club-input-row">
+                <input id="input-club-name" class="club-input" type="text" maxlength="18" value="SOLARIS FC" placeholder="Enter your club name..." />
+                <input id="input-club-code" class="club-input code-input" type="text" maxlength="3" value="SOL" placeholder="SOL" />
+              </div>
+
+              <div class="sub-section">
+                <div class="section-heading">2. CHOOSE NATION / COUNTRY</div>
+                <div class="pill-row left-align" id="nation-pills">
+                  <button class="choice-pill active" data-nation="eng" type="button">ENGLAND</button>
+                  <button class="choice-pill" data-nation="ger" type="button">GERMANY</button>
+                  <button class="choice-pill" data-nation="esp" type="button">SPAIN</button>
+                  <button class="choice-pill" data-nation="ita" type="button">ITALY</button>
+                  <button class="choice-pill" data-nation="bra" type="button">BRAZIL</button>
+                  <button class="choice-pill" data-nation="jpn" type="button">JAPAN</button>
+                  <button class="choice-pill" data-nation="idn" type="button">INDONESIA</button>
+                  <button class="choice-pill" data-nation="fra" type="button">FRANCE</button>
+                </div>
+              </div>
+
+              <div class="sub-section">
+                <div class="section-heading">3. SELECT CLUB BADGE</div>
+                <div class="pill-row left-align" id="badge-pills">
+                  <button class="choice-pill active" data-badge="star" type="button">★ SOLAR STAR</button>
+                  <button class="choice-pill" data-badge="crown" type="button">♛ ROYAL CROWN</button>
+                  <button class="choice-pill" data-badge="bolt" type="button">⚡ STRIKER BOLT</button>
+                  <button class="choice-pill" data-badge="shield" type="button">❖ IRON SHIELD</button>
+                  <button class="choice-pill" data-badge="flame" type="button">▲ PHOENIX</button>
+                  <button class="choice-pill" data-badge="crest" type="button">✦ EAGLE CREST</button>
+                </div>
+              </div>
+
+              <div class="sub-section">
+                <div class="section-heading">4. 3D HOME JERSEY COLOR &amp; PATTERN</div>
+                <div class="pill-row left-align" id="kit-color-pills">
+                  <button class="choice-pill active" data-kit="solar-gold" type="button">SOLAR GOLD</button>
+                  <button class="choice-pill" data-kit="crimson-fury" type="button">CRIMSON RED</button>
+                  <button class="choice-pill" data-kit="royal-blue" type="button">ROYAL BLUE</button>
+                  <button class="choice-pill" data-kit="emerald-pro" type="button">EMERALD GREEN</button>
+                  <button class="choice-pill" data-kit="arctic-white" type="button">ARCTIC WHITE</button>
+                  <button class="choice-pill" data-kit="violet-neon" type="button">ROYAL VIOLET</button>
+                </div>
+                <div class="pill-row left-align sub-gap" id="kit-pattern-pills">
+                  <button class="choice-pill active" data-pattern="sash" type="button">DIAGONAL SASH</button>
+                  <button class="choice-pill" data-pattern="stripes" type="button">PRO STRIPES</button>
+                  <button class="choice-pill" data-pattern="hoop" type="button">CHEST HOOP</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-box club-preview-card">
+              <div class="modal-kicker">LIVE 3D CLUB IDENTITY PREVIEW</div>
+              <div class="club-preview-visuals">
+                <div id="club-preview-badge" class="big-crest-preview">★</div>
+                <div id="club-preview-jersey" class="jersey-swatch-card">
+                  <span class="jersey-num-demo">10</span>
+                </div>
+              </div>
+              <div id="club-preview-name" class="club-preview-title">SOLARIS FC (SOL)</div>
+              <div id="club-preview-nation" class="club-sub">NATION: ENGLAND (ENG)</div>
+              <p class="fixture-tip sub-gap">
+                Your custom Club Name, Badge, Nation, and 3D Jersey Pattern apply immediately to all 6 players on the 3D pitch, scoreboard, and League/Cup tables!
+              </p>
+              <button class="primary-btn wide-btn" data-goto="matchday" type="button">SAVE &amp; GO TO KICK OFF</button>
             </div>
           </div>
         </section>
@@ -291,10 +364,16 @@
         <section id="hub-pane-competitions" class="hub-pane hidden">
           <div class="comp-grid">
             <div class="panel-box">
-              <div class="section-heading">STRIKER CUP KNOCKOUT BRACKET</div>
+              <div class="section-heading">SELECT CUP TOURNAMENT</div>
+              <div class="pill-row left-align sub-section" id="cup-select-pills">
+                <button class="choice-pill active" data-cup="champions" type="button">CHAMPIONS CUP</button>
+                <button class="choice-pill" data-cup="national-cup" type="button">NATIONAL CUP</button>
+                <button class="choice-pill" data-cup="nations-cup" type="button">WORLD NATIONS CUP</button>
+              </div>
+              <div id="cup-heading" class="section-heading sub-gap">CONTINENTAL CHAMPIONS CUP • KNOCKOUT BRACKET</div>
               <div id="cup-bracket-list" class="bracket-list"></div>
               <div class="sub-section">
-                <span class="setting-label">CUP MATCH DIFFICULTY</span>
+                <span class="setting-label">MATCH DIFFICULTY LEVEL</span>
                 <div class="pill-row left-align">
                   <button class="choice-pill" data-diff="rookie" type="button">EASY</button>
                   <button class="choice-pill active" data-diff="pro" type="button">PRO</button>
@@ -305,7 +384,15 @@
             </div>
 
             <div class="panel-box">
-              <div class="section-heading">PREMIER LEAGUE STANDINGS</div>
+              <div class="section-heading">SELECT NATIONAL LEAGUE</div>
+              <div class="pill-row left-align sub-section" id="league-select-pills">
+                <button class="choice-pill active" data-league="england" type="button">ENGLAND</button>
+                <button class="choice-pill" data-league="germany" type="button">GERMANY</button>
+                <button class="choice-pill" data-league="spain" type="button">SPAIN</button>
+                <button class="choice-pill" data-league="italy" type="button">ITALY</button>
+                <button class="choice-pill" data-league="indonesia" type="button">INDONESIA</button>
+              </div>
+              <div id="league-heading" class="section-heading sub-gap">ENGLISH SUPER DIVISION • STANDINGS</div>
               <table class="league-table">
                 <thead>
                   <tr><th>#</th><th>CLUB</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>PTS</th></tr>
@@ -367,8 +454,8 @@
         <h2 id="ft-headline" class="ft-headline">SOLARIS FC VICTORY</h2>
         <div class="ft-scoreline">
           <div class="ft-team">
-            <img class="ft-avatar" src="./assets/solaris-captain.png" alt="Solaris FC" />
-            <span class="home-text">SOLARIS FC</span>
+            <img class="ft-avatar" src="./assets/solaris-captain.png" alt="Home Club" />
+            <span id="ft-home-name" class="home-text">SOLARIS FC</span>
           </div>
           <div id="ft-score" class="ft-score-big">2 : 1</div>
           <div class="ft-team">

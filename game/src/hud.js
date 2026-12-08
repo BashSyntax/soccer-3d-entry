@@ -1,13 +1,27 @@
-import { MATCH, PITCH, TEAMS } from './config.js';
+import { CLUB_BADGES, MATCH, NATIONS, PITCH } from './config.js';
 
 export function createHudController() {
   const el = {
     matchHudLayer: document.getElementById('match-hud-layer'),
     scoreHome: document.getElementById('score-home'),
     scoreAway: document.getElementById('score-away'),
+    homeTag: document.getElementById('home-tag'),
+    homeFull: document.getElementById('home-full'),
+    homeSwatch: document.getElementById('home-swatch'),
+    homeBadgeHud: document.getElementById('home-badge-hud'),
     awayTag: document.getElementById('away-tag'),
     awayFull: document.getElementById('away-full'),
     awaySwatch: document.getElementById('away-swatch'),
+    ftHomeName: document.getElementById('ft-home-name'),
+    fixtureHomeName: document.getElementById('fixture-home-name'),
+    menuClubBadge: document.getElementById('menu-club-badge'),
+    menuClubTitle: document.getElementById('menu-club-title'),
+    clubPreviewName: document.getElementById('club-preview-name'),
+    clubPreviewNation: document.getElementById('club-preview-nation'),
+    clubPreviewBadge: document.getElementById('club-preview-badge'),
+    clubPreviewJersey: document.getElementById('club-preview-jersey'),
+    cupHeading: document.getElementById('cup-heading'),
+    leagueHeading: document.getElementById('league-heading'),
     matchHalf: document.getElementById('match-half'),
     matchClock: document.getElementById('match-clock'),
     eventBanner: document.getElementById('event-banner'),
@@ -72,7 +86,7 @@ export function createHudController() {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }
 
-  function renderTacticalRadar(players, ball, awayColor) {
+  function renderTacticalRadar(players, ball, homeColor, awayColor) {
     const ctx = radarCtx;
     const w = el.radarCanvas.width;
     const h = el.radarCanvas.height;
@@ -116,7 +130,7 @@ export function createHudController() {
       const ry = toRy(p.z);
       ctx.beginPath();
       ctx.arc(rx, ry, p.isSelected ? 4.8 : 3.6, 0, Math.PI * 2);
-      ctx.fillStyle = p.teamId === 'home' ? TEAMS.home.primaryHex : awayColor;
+      ctx.fillStyle = p.teamId === 'home' ? homeColor : awayColor;
       ctx.fill();
       if (p.isSelected) {
         ctx.strokeStyle = '#ffffff';
@@ -188,15 +202,20 @@ export function createHudController() {
   }
 
   function renderCompetitionsPanel(competitions) {
+    const cup = competitions.getSelectedCup();
+    const league = competitions.getSelectedLeague();
+    if (el.cupHeading) el.cupHeading.textContent = `${cup.name} • KNOCKOUT BRACKET`;
+    if (el.leagueHeading) el.leagueHeading.textContent = `${league.name} • STANDINGS`;
+
     if (el.cupBracketList) {
       el.cupBracketList.innerHTML = '';
-      competitions.cupRounds.forEach((r, idx) => {
+      cup.rounds.forEach((r, idx) => {
         const div = document.createElement('div');
         const isCurrent = idx === competitions.state.cupStage;
         const done = idx < competitions.state.cupStage;
         div.className = `bracket-row${isCurrent ? ' current-round' : ''}`;
         div.innerHTML = `
-          <span>${r.roundName}: SOLARIS FC vs ${r.opponentId.toUpperCase()}</span>
+          <span>${r.roundName}: ${competitions.state.homeClubName} vs ${r.club.name}</span>
           <span>${done ? 'WON' : (isCurrent ? `NEXT (+$${r.reward.toFixed(1)}M)` : `+$${r.reward.toFixed(1)}M`)}</span>
         `;
         el.cupBracketList.appendChild(div);
@@ -207,7 +226,7 @@ export function createHudController() {
       el.leagueTableBody.innerHTML = '';
       competitions.state.table.forEach((row, idx) => {
         const tr = document.createElement('tr');
-        if (row.id === 'solaris') tr.className = 'home-row';
+        if (row.id === 'home') tr.className = 'home-row';
         const gd = row.gf - row.ga;
         tr.innerHTML = `
           <td>${idx + 1}</td>
@@ -254,7 +273,40 @@ export function createHudController() {
     el.matchHudLayer.classList.toggle('hidden', onMenu);
     el.fulltimeOverlay.classList.toggle('hidden', matchState.phase !== 'FULLTIME');
 
+    const home = matchState.homeClub;
     const opp = matchState.opponentClub;
+    const badgeObj = CLUB_BADGES.find((b) => b.id === home.badgeId) ?? CLUB_BADGES[0];
+    const nationObj = NATIONS.find((n) => n.id === home.nationId) ?? NATIONS[0];
+
+    if (el.homeTag) el.homeTag.textContent = home.code;
+    if (el.homeFull) el.homeFull.textContent = home.name;
+    if (el.homeSwatch) el.homeSwatch.style.background = home.primaryHex;
+    if (el.homeBadgeHud) el.homeBadgeHud.textContent = badgeObj.glyph;
+    if (el.fixtureHomeName) el.fixtureHomeName.textContent = `${badgeObj.glyph} ${home.name}`;
+    if (el.ftHomeName) el.ftHomeName.textContent = home.name;
+    if (el.menuClubBadge) {
+      el.menuClubBadge.textContent = badgeObj.glyph;
+      el.menuClubBadge.style.borderColor = home.primaryHex;
+      el.menuClubBadge.style.color = home.accentHex;
+    }
+    if (el.menuClubTitle) el.menuClubTitle.textContent = `${home.name} • ${nationObj.name}`;
+    if (el.clubPreviewName) el.clubPreviewName.textContent = `${home.name} (${home.code})`;
+    if (el.clubPreviewNation) el.clubPreviewNation.textContent = `NATION: ${nationObj.name} (${nationObj.code})`;
+    if (el.clubPreviewBadge) {
+      el.clubPreviewBadge.textContent = badgeObj.glyph;
+      el.clubPreviewBadge.style.background = home.secondaryHex;
+      el.clubPreviewBadge.style.borderColor = home.primaryHex;
+      el.clubPreviewBadge.style.color = home.accentHex;
+    }
+    if (el.clubPreviewJersey) {
+      el.clubPreviewJersey.style.background = home.pattern === 'stripes'
+        ? `repeating-linear-gradient(90deg, ${home.primaryHex} 0 18px, ${home.secondaryHex} 18px 32px)`
+        : (home.pattern === 'hoop'
+          ? `linear-gradient(180deg, ${home.primaryHex} 0 34%, ${home.secondaryHex} 34% 66%, ${home.primaryHex} 66% 100%)`
+          : `linear-gradient(135deg, ${home.primaryHex} 0 42%, ${home.secondaryHex} 42% 58%, ${home.primaryHex} 58% 100%)`);
+      el.clubPreviewJersey.style.borderColor = home.accentHex;
+    }
+
     if (el.awayTag) el.awayTag.textContent = opp.code;
     if (el.awayFull) el.awayFull.textContent = opp.name;
     if (el.awaySwatch) el.awaySwatch.style.background = opp.primaryHex;
@@ -318,7 +370,7 @@ export function createHudController() {
       const a = matchState.score.away;
       if (el.ftModeKicker) el.ftModeKicker.textContent = `FULL TIME • ${matchState.fixtureLabel}`;
       if (el.ftAwayName) el.ftAwayName.textContent = opp.name;
-      el.ftHeadline.textContent = h > a ? 'SOLARIS FC VICTORY' : (a > h ? `${opp.name} VICTORY` : 'FULL TIME DRAW');
+      el.ftHeadline.textContent = h > a ? `${home.name} VICTORY` : (a > h ? `${opp.name} VICTORY` : 'FULL TIME DRAW');
       el.ftScore.textContent = `${h} : ${a}`;
       const totPoss = matchState.stats.possessionTicks.home + matchState.stats.possessionTicks.away;
       const homePct = Math.round((matchState.stats.possessionTicks.home / totPoss) * 100);
@@ -352,7 +404,7 @@ export function createHudController() {
     }
 
     if (!onMenu) {
-      renderTacticalRadar(players, ball, opp.primaryHex);
+      renderTacticalRadar(players, ball, home.primaryHex, opp.primaryHex);
     }
   }
 

@@ -153,7 +153,7 @@ export function createBallTexture() {
   return texture;
 }
 
-export function createJerseyTexture(primaryHex, secondaryHex, accentHex, number) {
+export function createJerseyTexture(primaryHex, secondaryHex, accentHex, number, pattern = 'sash') {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
@@ -162,20 +162,34 @@ export function createJerseyTexture(primaryHex, secondaryHex, accentHex, number)
   ctx.fillStyle = primaryHex;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Diagonal modern sports sash / stripes
+  // Top & bottom hem trim
   ctx.fillStyle = secondaryHex;
   ctx.fillRect(0, 0, 256, 40);
   ctx.fillRect(0, 214, 256, 42);
 
-  ctx.globalAlpha = 0.22;
-  for (let x = -64; x < 300; x += 48) {
-    ctx.beginPath();
-    ctx.moveTo(x, 40);
-    ctx.lineTo(x + 22, 40);
-    ctx.lineTo(x + 54, 214);
-    ctx.lineTo(x + 32, 214);
-    ctx.closePath();
-    ctx.fill();
+  if (pattern === 'stripes') {
+    ctx.globalAlpha = 0.42;
+    for (let x = 0; x < 256; x += 48) {
+      ctx.fillRect(x, 40, 22, 174);
+    }
+  } else if (pattern === 'hoop') {
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(0, 96, 256, 62);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(0, 92, 256, 6);
+    ctx.fillRect(0, 158, 256, 6);
+  } else {
+    ctx.globalAlpha = 0.28;
+    for (let x = -64; x < 300; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, 40);
+      ctx.lineTo(x + 22, 40);
+      ctx.lineTo(x + 54, 214);
+      ctx.lineTo(x + 32, 214);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
 

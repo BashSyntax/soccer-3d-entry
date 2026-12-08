@@ -225,13 +225,14 @@ export function applyPlayerUpgrade(player, spec) {
   player.parts.jerseyMat.needsUpdate = true;
 }
 
-export function applyClubKitColors(player, club) {
+export function applyClubKitColors(player, club, pattern = 'sash') {
   const isGK = player.role === 'GK';
   const newTex = createJerseyTexture(
-    isGK ? club.gkHex : club.primaryHex,
+    isGK ? (club.gkHex ?? '#25b864') : club.primaryHex,
     club.secondaryHex,
     club.accentHex,
     player.number,
+    pattern,
   );
   player.parts.jerseyMat.map?.dispose?.();
   player.parts.jerseyMat.map = newTex;

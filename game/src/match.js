@@ -1,4 +1,4 @@
-import { DIFFICULTIES, FORMATIONS, INITIAL_BENCH, MATCH, OPPONENT_CLUBS, PHYSICS, PITCH, TACTIC_OPTIONS, TEAMS } from './config.js';
+import { CLUB_BADGES, DIFFICULTIES, FORMATIONS, INITIAL_BENCH, KIT_PRESETS, MATCH, NATIONS, OPPONENT_CLUBS, PHYSICS, PITCH, TACTIC_OPTIONS, TEAMS } from './config.js';
 import { animatePlayerRig, applyClubKitColors, applyPlayerUpgrade, createPlayerRig } from './players.js';
 import { kickBall, resetBallToCenter, stepBallPhysics } from './ball.js';
 import { clampToPitch, findBestPassTarget, movePlayerToward, updateTeamTactics } from './tactics.js';
@@ -23,6 +23,18 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       pressing: 'balanced',
       passing: 'mixed',
       mentality: 'balanced',
+    },
+    homeClub: {
+      name: 'SOLARIS FC',
+      code: 'SOL',
+      nationId: 'eng',
+      badgeId: 'star',
+      kitId: 'solar-gold',
+      pattern: 'sash',
+      primaryHex: '#f5b324',
+      secondaryHex: '#151c28',
+      accentHex: '#ffe27a',
+      gkHex: '#25b864',
     },
     opponentClub: OPPONENT_CLUBS[0],
     fixtureLabel: 'EXHIBITION QUICK MATCH',
@@ -64,7 +76,45 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     state.opponentClub = club;
     for (const p of players) {
       if (p.teamId === 'away') {
-        applyClubKitColors(p, club);
+        applyClubKitColors(p, club, 'sash');
+      }
+    }
+  }
+
+  function updateHomeClub(patch) {
+    if (patch.name !== undefined) {
+      const clean = String(patch.name).trim().toUpperCase().slice(0, 18) || 'SOLARIS FC';
+      state.homeClub.name = clean;
+      if (!patch.code) {
+        const letters = clean.replace(/[^A-Z]/g, '');
+        state.homeClub.code = (letters.slice(0, 3) || 'SOL').padEnd(3, 'X');
+      }
+      competitions?.setHomeClubName(clean);
+    }
+    if (patch.code !== undefined) {
+      state.homeClub.code = String(patch.code).trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) || 'SOL';
+    }
+    if (patch.nationId && NATIONS.some((n) => n.id === patch.nationId)) {
+      state.homeClub.nationId = patch.nationId;
+    }
+    if (patch.badgeId && CLUB_BADGES.some((b) => b.id === patch.badgeId)) {
+      state.homeClub.badgeId = patch.badgeId;
+    }
+    if (patch.kitId) {
+      const kit = KIT_PRESETS.find((k) => k.id === patch.kitId);
+      if (kit) {
+        state.homeClub.kitId = kit.id;
+        state.homeClub.primaryHex = kit.primaryHex;
+        state.homeClub.secondaryHex = kit.secondaryHex;
+        state.homeClub.accentHex = kit.accentHex;
+      }
+    }
+    if (patch.pattern) {
+      state.homeClub.pattern = patch.pattern;
+    }
+    for (const p of players) {
+      if (p.teamId === 'home') {
+        applyClubKitColors(p, state.homeClub, state.homeClub.pattern);
       }
     }
   }
@@ -204,7 +254,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       visible: true,
       kicker: state.fixtureLabel,
       title: 'KICK OFF',
-      sub: `SOLARIS FC vs ${state.opponentClub.name} • ${getDifficulty().label}`,
+      sub: `${state.homeClub.name} vs ${state.opponentClub.name} • ${getDifficulty().label}`,
       away: false,
     };
     placePlayersForKickoff('home');
@@ -312,7 +362,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
 
     state.banner = {
       visible: true,
-      kicker: `${TEAMS[scoringTeam].name} SCORES!`,
+      kicker: `${scoringTeam === 'home' ? state.homeClub.name : state.opponentClub.name} SCORES!`,
       title: 'GOAL!',
       sub: `${scorerLabel} — ${impactY > 1.75 ? 'RISING TOP-CORNER FINISH' : 'CLINICAL STRIKE'}`,
       away: scoringTeam === 'away',
@@ -638,6 +688,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     setFormation,
     setTacticOption,
     setOpponentClub,
+    updateHomeClub,
     swapStarterWithBench,
     runTeamTalkRecovery,
     applySignedPlayer,

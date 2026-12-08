@@ -97,6 +97,24 @@ async function bootstrapStrikerDome() {
     document.querySelectorAll('[data-opp]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.opp === competitions.state.selectedOpponentId);
     });
+    document.querySelectorAll('[data-league]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.league === competitions.state.selectedLeagueId);
+    });
+    document.querySelectorAll('[data-cup]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.cup === competitions.state.selectedCupId);
+    });
+    document.querySelectorAll('[data-nation]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.nation === match.state.homeClub.nationId);
+    });
+    document.querySelectorAll('[data-badge]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.badge === match.state.homeClub.badgeId);
+    });
+    document.querySelectorAll('[data-kit]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.kit === match.state.homeClub.kitId);
+    });
+    document.querySelectorAll('[data-pattern]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.pattern === match.state.homeClub.pattern);
+    });
     const oppWrap = document.getElementById('opponent-picker-wrap');
     if (oppWrap) oppWrap.classList.toggle('hidden', competitions.state.mode !== 'quick');
   }
@@ -133,7 +151,7 @@ async function bootstrapStrikerDome() {
     document.querySelectorAll('.hub-tab').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.hub === tabId);
     });
-    ['home', 'matchday', 'squad', 'competitions', 'market'].forEach((id) => {
+    ['home', 'matchday', 'club', 'squad', 'competitions', 'market'].forEach((id) => {
       document.getElementById(`hub-pane-${id}`)?.classList.toggle('hidden', id !== tabId);
     });
     refreshAllMenuPanels();
@@ -157,6 +175,60 @@ async function bootstrapStrikerDome() {
   document.querySelectorAll('[data-opp]').forEach((btn) => {
     btn.addEventListener('click', () => {
       competitions.setOpponent(btn.dataset.opp);
+      refreshAllMenuPanels();
+    });
+  });
+
+  document.querySelectorAll('[data-league]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      competitions.setLeague(btn.dataset.league);
+      refreshAllMenuPanels();
+    });
+  });
+
+  document.querySelectorAll('[data-cup]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      competitions.setCup(btn.dataset.cup);
+      refreshAllMenuPanels();
+    });
+  });
+
+  const nameInput = document.getElementById('input-club-name');
+  const codeInput = document.getElementById('input-club-code');
+  nameInput?.addEventListener('input', () => {
+    match.updateHomeClub({ name: nameInput.value });
+    if (codeInput) codeInput.value = match.state.homeClub.code;
+    refreshAllMenuPanels();
+  });
+  codeInput?.addEventListener('input', () => {
+    match.updateHomeClub({ code: codeInput.value });
+    refreshAllMenuPanels();
+  });
+
+  document.querySelectorAll('[data-nation]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      match.updateHomeClub({ nationId: btn.dataset.nation });
+      refreshAllMenuPanels();
+    });
+  });
+
+  document.querySelectorAll('[data-badge]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      match.updateHomeClub({ badgeId: btn.dataset.badge });
+      refreshAllMenuPanels();
+    });
+  });
+
+  document.querySelectorAll('[data-kit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      match.updateHomeClub({ kitId: btn.dataset.kit });
+      refreshAllMenuPanels();
+    });
+  });
+
+  document.querySelectorAll('[data-pattern]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      match.updateHomeClub({ pattern: btn.dataset.pattern });
       refreshAllMenuPanels();
     });
   });

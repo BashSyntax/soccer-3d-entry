@@ -119,6 +119,129 @@ export const MATCH = {
   halftimeSeconds: 1.8,
 };
 
+export const NATIONS = [
+  { id: 'eng', code: 'ENG', name: 'ENGLAND', colors: ['#ffffff', '#d92638', '#ffffff'] },
+  { id: 'ger', code: 'GER', name: 'GERMANY', colors: ['#18181b', '#dc2626', '#facc15'] },
+  { id: 'esp', code: 'ESP', name: 'SPAIN', colors: ['#dc2626', '#facc15', '#dc2626'] },
+  { id: 'ita', code: 'ITA', name: 'ITALY', colors: ['#16a34a', '#ffffff', '#dc2626'] },
+  { id: 'bra', code: 'BRA', name: 'BRAZIL', colors: ['#16a34a', '#facc15', '#1d4ed8'] },
+  { id: 'jpn', code: 'JPN', name: 'JAPAN', colors: ['#ffffff', '#dc2626', '#ffffff'] },
+  { id: 'idn', code: 'IDN', name: 'INDONESIA', colors: ['#dc2626', '#dc2626', '#ffffff'] },
+  { id: 'fra', code: 'FRA', name: 'FRANCE', colors: ['#1d4ed8', '#ffffff', '#dc2626'] },
+];
+
+export const CLUB_BADGES = [
+  { id: 'star', label: 'SOLAR STAR', glyph: '★' },
+  { id: 'crown', label: 'ROYAL CROWN', glyph: '♛' },
+  { id: 'bolt', label: 'STRIKER BOLT', glyph: '⚡' },
+  { id: 'shield', label: 'IRON SHIELD', glyph: '❖' },
+  { id: 'flame', label: 'PHOENIX FLAME', glyph: '▲' },
+  { id: 'crest', label: 'EAGLE CREST', glyph: '✦' },
+];
+
+export const KIT_PRESETS = [
+  { id: 'solar-gold', label: 'SOLAR GOLD', primaryHex: '#f5b324', secondaryHex: '#151c28', accentHex: '#ffe27a' },
+  { id: 'crimson-fury', label: 'CRIMSON RED', primaryHex: '#e63946', secondaryHex: '#1d1424', accentHex: '#ffb3ba' },
+  { id: 'royal-blue', label: 'ROYAL BLUE', primaryHex: '#2563eb', secondaryHex: '#0f172a', accentHex: '#93c5fd' },
+  { id: 'emerald-pro', label: 'EMERALD GREEN', primaryHex: '#10b981', secondaryHex: '#0d221c', accentHex: '#a7f3d0' },
+  { id: 'arctic-white', label: 'ARCTIC WHITE', primaryHex: '#f1f5f9', secondaryHex: '#1e293b', accentHex: '#38bdf8' },
+  { id: 'violet-neon', label: 'ROYAL VIOLET', primaryHex: '#8b5cf6', secondaryHex: '#18102b', accentHex: '#ddd6fe' },
+];
+
+export const KIT_PATTERNS = [
+  { id: 'sash', label: 'DIAGONAL SASH' },
+  { id: 'stripes', label: 'PRO STRIPES' },
+  { id: 'hoop', label: 'CHEST HOOP' },
+];
+
+export const LEAGUE_PRESETS = [
+  {
+    id: 'england',
+    nationId: 'eng',
+    name: 'ENGLISH SUPER DIVISION',
+    clubs: [
+      { id: 'albion', code: 'ALB', name: 'ALBION ROVERS', rating: 85, primaryHex: '#e63946', secondaryHex: '#1d2432', accentHex: '#ffffff', gkHex: '#10b981' },
+      { id: 'thames', code: 'THM', name: 'THAMES ATHLETIC', rating: 87, primaryHex: '#2563eb', secondaryHex: '#0f1c38', accentHex: '#93c5fd', gkHex: '#f59e0b' },
+      { id: 'crown', code: 'CRW', name: 'CROWN CITY', rating: 89, primaryHex: '#38bdf8', secondaryHex: '#0c233a', accentHex: '#e0f2fe', gkHex: '#f43f5e' },
+      { id: 'northgate', code: 'NGT', name: 'NORTHGATE FC', rating: 86, primaryHex: '#f8fafc', secondaryHex: '#111827', accentHex: '#94a3b8', gkHex: '#22c55e' },
+    ],
+  },
+  {
+    id: 'germany',
+    nationId: 'ger',
+    name: 'GERMAN IRON LEAGUE',
+    clubs: [
+      { id: 'rhein', code: 'RHL', name: 'RHEINLAND SV', rating: 86, primaryHex: '#dc2626', secondaryHex: '#18181b', accentHex: '#fca5a5', gkHex: '#38bdf8' },
+      { id: 'bavaria', code: 'BAV', name: 'BAVARIA EISEN', rating: 90, primaryHex: '#b91c1c', secondaryHex: '#f8fafc', accentHex: '#fecaca', gkHex: '#14b8a6' },
+      { id: 'nordstern', code: 'NST', name: 'NORDSTERN FC', rating: 87, primaryHex: '#facc15', secondaryHex: '#111827', accentHex: '#fef08a', gkHex: '#6366f1' },
+      { id: 'stahlwerk', code: 'STW', name: 'STAHLWERK 09', rating: 85, primaryHex: '#22c55e', secondaryHex: '#14261c', accentHex: '#bbf7d0', gkHex: '#f97316' },
+    ],
+  },
+  {
+    id: 'spain',
+    nationId: 'esp',
+    name: 'SPANISH ROYAL LIGA',
+    clubs: [
+      { id: 'atlantis', code: 'ATL', name: 'ATLANTIS REAL', rating: 90, primaryHex: '#f8fafc', secondaryHex: '#1e3a8a', accentHex: '#fde047', gkHex: '#10b981' },
+      { id: 'catalon', code: 'CAT', name: 'COSTA BLAU', rating: 89, primaryHex: '#1d4ed8', secondaryHex: '#991b1b', accentHex: '#fbbf24', gkHex: '#22d3ee' },
+      { id: 'valenciano', code: 'VAL', name: 'VALENCIANO SC', rating: 86, primaryHex: '#fb923c', secondaryHex: '#1c1917', accentHex: '#fed7aa', gkHex: '#60a5fa' },
+      { id: 'sierra', code: 'SIE', name: 'SIERRA NORTE', rating: 85, primaryHex: '#ef4444', secondaryHex: '#f8fafc', accentHex: '#fecaca', gkHex: '#14b8a6' },
+    ],
+  },
+  {
+    id: 'italy',
+    nationId: 'ita',
+    name: 'ITALIAN CALCIO ELITE',
+    clubs: [
+      { id: 'azzurra', code: 'AZZ', name: 'AZZURRA MILANO', rating: 88, primaryHex: '#0284c7', secondaryHex: '#0f172a', accentHex: '#7dd3fc', gkHex: '#f59e0b' },
+      { id: 'aurelia', code: 'AUR', name: 'ROMA AURELIA', rating: 87, primaryHex: '#9f1239', secondaryHex: '#27121b', accentHex: '#fbbf24', gkHex: '#2dd4bf' },
+      { id: 'torino', code: 'TOR', name: 'TORINO STELLA', rating: 89, primaryHex: '#e2e8f0', secondaryHex: '#0f172a', accentHex: '#facc15', gkHex: '#fb7185' },
+      { id: 'napoli', code: 'NAP', name: 'NAPOLI ONDA', rating: 87, primaryHex: '#38bdf8', secondaryHex: '#1e3a5f', accentHex: '#ffffff', gkHex: '#f97316' },
+    ],
+  },
+  {
+    id: 'indonesia',
+    nationId: 'idn',
+    name: 'NUSANTARA PRO LEAGUE',
+    clubs: [
+      { id: 'garuda', code: 'GRD', name: 'GARUDA NUSANTARA', rating: 86, primaryHex: '#dc2626', secondaryHex: '#ffffff', accentHex: '#fde047', gkHex: '#0ea5e9' },
+      { id: 'persada', code: 'PRS', name: 'SURYA PERSADA', rating: 85, primaryHex: '#f97316', secondaryHex: '#1c1917', accentHex: '#fed7aa', gkHex: '#22c55e' },
+      { id: 'samudra', code: 'SMD', name: 'SAMUDRA BLUE', rating: 87, primaryHex: '#2563eb', secondaryHex: '#0f172a', accentHex: '#93c5fd', gkHex: '#eab308' },
+      { id: 'merdeka', code: 'MRD', name: 'MERDEKA UNITED', rating: 84, primaryHex: '#16a34a', secondaryHex: '#11261a', accentHex: '#bbf7d0', gkHex: '#f43f5e' },
+    ],
+  },
+];
+
+export const CUP_PRESETS = [
+  {
+    id: 'champions',
+    name: 'CONTINENTAL CHAMPIONS CUP',
+    rounds: [
+      { roundName: 'QUARTERFINAL', club: { id: 'rhein', code: 'RHL', name: 'RHEINLAND SV', rating: 86, primaryHex: '#dc2626', secondaryHex: '#18181b', accentHex: '#fca5a5', gkHex: '#38bdf8' }, reward: 3.5 },
+      { roundName: 'SEMIFINAL', club: { id: 'azzurra', code: 'AZZ', name: 'AZZURRA MILANO', rating: 88, primaryHex: '#0284c7', secondaryHex: '#0f172a', accentHex: '#7dd3fc', gkHex: '#f59e0b' }, reward: 5.5 },
+      { roundName: 'GRAND FINAL', club: { id: 'atlantis', code: 'ATL', name: 'ATLANTIS REAL', rating: 90, primaryHex: '#f8fafc', secondaryHex: '#1e3a8a', accentHex: '#fde047', gkHex: '#10b981' }, reward: 10.0 },
+    ],
+  },
+  {
+    id: 'national-cup',
+    name: 'NATIONAL CHALLENGE CUP',
+    rounds: [
+      { roundName: 'QUARTERFINAL', club: { id: 'aurora', code: 'AUR', name: 'AURORA UTD', rating: 84, primaryHex: '#29d3f2', secondaryHex: '#0d223d', accentHex: '#9af3ff', gkHex: '#e65540' }, reward: 2.5 },
+      { roundName: 'SEMIFINAL', club: { id: 'valkyrie', code: 'VLK', name: 'VALKYRIE SC', rating: 86, primaryHex: '#ff4d6d', secondaryHex: '#241023', accentHex: '#ffb3c1', gkHex: '#2ec4b6' }, reward: 4.0 },
+      { roundName: 'CUP FINAL', club: { id: 'apex', code: 'APX', name: 'APEX ATHLETIC', rating: 89, primaryHex: '#9b6dff', secondaryHex: '#191230', accentHex: '#dfd1ff', gkHex: '#fb7185' }, reward: 7.5 },
+    ],
+  },
+  {
+    id: 'nations-cup',
+    name: 'WORLD NATIONS CUP',
+    rounds: [
+      { roundName: 'QUARTERFINAL', club: { id: 'jpn-xi', code: 'JPN', name: 'JAPAN XI', rating: 86, primaryHex: '#1d4ed8', secondaryHex: '#0f172a', accentHex: '#f8fafc', gkHex: '#facc15' }, reward: 4.0 },
+      { roundName: 'SEMIFINAL', club: { id: 'ger-xi', code: 'GER', name: 'GERMANY XI', rating: 89, primaryHex: '#f8fafc', secondaryHex: '#18181b', accentHex: '#dc2626', gkHex: '#22c55e' }, reward: 6.0 },
+      { roundName: 'WORLD FINAL', club: { id: 'bra-xi', code: 'BRA', name: 'BRAZIL XI', rating: 91, primaryHex: '#facc15', secondaryHex: '#16a34a', accentHex: '#1d4ed8', gkHex: '#f43f5e' }, reward: 12.0 },
+    ],
+  },
+];
+
 export const OPPONENT_CLUBS = [
   { id: 'aurora', code: 'AUR', name: 'AURORA UTD', rating: 84, primaryHex: '#29d3f2', secondaryHex: '#0d223d', accentHex: '#9af3ff', gkHex: '#e65540' },
   { id: 'valkyrie', code: 'VLK', name: 'VALKYRIE SC', rating: 86, primaryHex: '#ff4d6d', secondaryHex: '#241023', accentHex: '#ffb3c1', gkHex: '#2ec4b6' },
