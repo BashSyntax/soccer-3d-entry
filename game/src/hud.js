@@ -76,6 +76,15 @@ export function createHudController() {
     playerNameplate: document.getElementById('player-nameplate'),
     nameplateText: document.getElementById('nameplate-text'),
     replayBug: document.getElementById('replay-bug'),
+    replayBugLabel: document.getElementById('replay-bug-label'),
+    replaySpeedBadge: document.getElementById('replay-speed-badge'),
+    replayDock: document.getElementById('replay-dock'),
+    replayScorerLine: document.getElementById('replay-scorer-line'),
+    replayProgress: document.getElementById('replay-progress'),
+    replayGoalPip: document.getElementById('replay-goal-pip'),
+    playerHud: document.getElementById('player-hud'),
+    radarPanel: document.getElementById('radar-panel'),
+    controlsHud: document.getElementById('controls-hud'),
     paToast: document.getElementById('pa-toast'),
     paKicker: document.getElementById('pa-kicker'),
     paMessage: document.getElementById('pa-message'),
@@ -277,7 +286,7 @@ export function createHudController() {
     }
   }
 
-  function updateHud(matchState, players, ball, input, marketState, competitions, atmosphere = null, camera = null) {
+  function updateHud(matchState, players, ball, input, marketState, competitions, atmosphere = null, camera = null, replay = null) {
     const onMenu = matchState.phase === 'TITLE';
     el.titleOverlay.classList.toggle('hidden', !onMenu);
     el.matchHudLayer.classList.toggle('hidden', onMenu);
@@ -323,6 +332,8 @@ export function createHudController() {
 
     el.scoreHome.textContent = String(matchState.score.home);
     el.scoreAway.textContent = String(matchState.score.away);
+    el.scoreHome.classList.toggle('score-pulse', matchState.scorePulseTimer > 0 && matchState.scorePulseTeam === 'home');
+    el.scoreAway.classList.toggle('score-pulse', matchState.scorePulseTimer > 0 && matchState.scorePulseTeam === 'away');
     el.hudDiffBadge.textContent = (matchState.difficultyId === 'rookie' ? 'EASY' : matchState.difficultyId).toUpperCase();
 
     if (marketState) {
@@ -413,8 +424,31 @@ export function createHudController() {
       }
     }
 
-    if (el.replayBug) {
-      el.replayBug.classList.toggle('hidden', matchState.phase !== 'GOAL_REPLAY');
+    const inReplay = matchState.phase === 'GOAL_REPLAY';
+    if (el.replayBug) el.replayBug.classList.toggle('hidden', !inReplay);
+    if (el.replayDock) el.replayDock.classList.toggle('hidden', !inReplay);
+    if (el.playerHud) el.playerHud.classList.toggle('hidden', inReplay);
+    if (el.radarPanel) el.radarPanel.classList.toggle('hidden', inReplay);
+    if (el.controlsHud) el.controlsHud.classList.toggle('hidden', inReplay);
+
+    if (inReplay && replay) {
+      const meta = replay.getGoalMeta();
+      const angle = replay.getActiveCameraAngle().replace('_', ' ').toUpperCase();
+      const effSpeed = replay.getEffectiveSpeed();
+      if (el.replayBugLabel) el.replayBugLabel.textContent = `INSTANT REPLAY • ${angle}`;
+      if (el.replaySpeedBadge) el.replaySpeedBadge.textContent = `${effSpeed.toFixed(2)}x`;
+      if (el.replayScorerLine) {
+        const assistStr = meta.assistName ? ` • ASSIST: ${meta.assistName}` : '';
+        el.replayScorerLine.textContent = `${meta.scorerName}${assistStr}`;
+      }
+      if (el.replayProgress) el.replayProgress.style.width = `${(replay.getProgress() * 100).toFixed(1)}%`;
+      if (el.replayGoalPip) el.replayGoalPip.style.left = `${(replay.getGoalMarkerRatio() * 100).toFixed(1)}%`;
+      document.querySelectorAll('[data-rcam]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.rcam === replay.getCameraMode());
+      });
+      document.querySelectorAll('[data-rspeed]').forEach((b) => {
+        b.classList.toggle('active', String(b.dataset.rspeed) === String(replay.getSpeedMode()));
+      });
     }
 
     const activePa = atmosphere?.getActiveAnnouncement?.();

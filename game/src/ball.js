@@ -58,6 +58,8 @@ export function createBall(scene) {
     ownerId: null,
     lastTouchTeam: 'home',
     lastTouchPlayerId: 'h-fw',
+    prevTouchTeam: null,
+    prevTouchPlayerId: null,
     trailColor: '#ffca3a',
     trailNodes,
     mesh,
@@ -89,6 +91,10 @@ export function kickBall(ball, dirX, dirZ, speed, liftY, spinY, teamId, playerId
   ball.vy = liftY;
   ball.spinY = spinY;
   ball.ownerId = null;
+  if (ball.lastTouchPlayerId && ball.lastTouchPlayerId !== playerId) {
+    ball.prevTouchTeam = ball.lastTouchTeam;
+    ball.prevTouchPlayerId = ball.lastTouchPlayerId;
+  }
   ball.lastTouchTeam = teamId;
   ball.lastTouchPlayerId = playerId;
   ball.trailColor = teamId === 'home' ? '#ffd34e' : '#4ce8ff';

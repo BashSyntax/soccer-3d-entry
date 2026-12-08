@@ -64,12 +64,49 @@
         <span id="nameplate-text">#10 K. VARGAS</span>
       </div>
 
-      <!-- Broadcast Instant Replay TV Bug -->
+      <!-- Broadcast Instant Replay TV Bug & Full Replay Control Bar -->
       <div id="replay-bug" class="replay-bug hidden">
         <span class="replay-dot"></span>
-        <span>INSTANT REPLAY • 0.5x</span>
-        <button id="btn-skip-replay" class="mini-hud-btn" type="button">SKIP</button>
+        <span id="replay-bug-label">INSTANT REPLAY • AUTO DIRECTOR</span>
+        <span id="replay-speed-badge" class="replay-speed-pill">0.28x</span>
       </div>
+
+      <section id="replay-dock" class="hud-panel replay-dock hidden">
+        <div class="replay-meta-row">
+          <div>
+            <span class="replay-kicker">GOAL REPLAY</span>
+            <strong id="replay-scorer-line" class="replay-scorer-line">K. VARGAS #10 • ASSIST: L. FERREIRA #8</strong>
+          </div>
+          <div class="replay-action-btns">
+            <button id="btn-replay-again" class="mini-hud-btn" type="button">↺ REPLAY (R)</button>
+            <button id="btn-skip-replay" class="primary-btn compact-btn" type="button">SKIP TO KICKOFF</button>
+          </div>
+        </div>
+
+        <div id="replay-timeline" class="replay-timeline" title="Click to scrub replay timeline">
+          <div id="replay-progress" class="replay-progress"></div>
+          <div id="replay-goal-pip" class="replay-goal-pip" title="Goal Moment"></div>
+        </div>
+
+        <div class="replay-controls-row">
+          <div class="replay-btn-group">
+            <span class="replay-group-label">CAMERA (V)</span>
+            <button class="choice-pill active" data-rcam="auto" type="button">AUTO</button>
+            <button class="choice-pill" data-rcam="broadcast" type="button">BROADCAST</button>
+            <button class="choice-pill" data-rcam="behind_goal" type="button">BEHIND GOAL</button>
+            <button class="choice-pill" data-rcam="sideline" type="button">SIDELINE</button>
+            <button class="choice-pill" data-rcam="ball_close" type="button">BALL CAM</button>
+            <button class="choice-pill" data-rcam="scorer" type="button">SCORER</button>
+          </div>
+          <div class="replay-btn-group">
+            <span class="replay-group-label">SPEED</span>
+            <button class="choice-pill active" data-rspeed="auto" type="button">AUTO</button>
+            <button class="choice-pill" data-rspeed="0.25" type="button">0.25x</button>
+            <button class="choice-pill" data-rspeed="0.5" type="button">0.5x</button>
+            <button class="choice-pill" data-rspeed="1.0" type="button">1.0x</button>
+          </div>
+        </div>
+      </section>
 
       <!-- Stadium PA & Match Event Notification Toast -->
       <div id="pa-toast" class="pa-toast hidden">

@@ -62,7 +62,7 @@ async function bootstrapStrikerDome() {
 
   const stadium = buildStadium(scene, { vert, frag });
   const atmosphere = createAtmosphereSystem(scene, { hemiLight, keyLight, rimLight }, stadium.skyDome);
-  const replay = createReplaySystem(180);
+  const replay = createReplaySystem(13, 720);
   const ball = createBall(scene);
   const cameraRig = createBroadcastCamera(window.innerWidth / window.innerHeight);
   const audio = createMatchAudio();
@@ -251,6 +251,27 @@ async function bootstrapStrikerDome() {
     match.skipCinematic();
   });
 
+  document.getElementById('btn-replay-again')?.addEventListener('click', () => {
+    replay.replayAgain();
+  });
+
+  document.querySelectorAll('[data-rcam]').forEach((btn) => {
+    btn.addEventListener('click', () => replay.setCameraMode(btn.dataset.rcam));
+  });
+
+  document.querySelectorAll('[data-rspeed]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.rspeed;
+      replay.setSpeedMode(val === 'auto' ? 'auto' : Number(val));
+    });
+  });
+
+  document.getElementById('replay-timeline')?.addEventListener('click', (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = (e.clientX - rect.left) / rect.width;
+    replay.seekNormalized(ratio);
+  });
+
   const camBtn = document.getElementById('btn-toggle-cam');
   camBtn?.addEventListener('click', () => {
     const mode = cameraRig.toggleCameraMode();
@@ -405,12 +426,12 @@ async function bootstrapStrikerDome() {
         match.step(PHYSICS.fixedDt, latestInput);
         stadium.updateStadium(PHYSICS.fixedDt, elapsed);
         atmosphere.updateAtmosphere(PHYSICS.fixedDt);
-        cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball, match.players);
+        cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball, match.players, replay);
       }
       accumulator -= PHYSICS.fixedDt;
     }
 
-    hud.updateHud(match.state, match.players, ball, latestInput, market.state, competitions, atmosphere, cameraRig.camera);
+    hud.updateHud(match.state, match.players, ball, latestInput, market.state, competitions, atmosphere, cameraRig.camera, replay);
     renderer.render(scene, cameraRig.camera);
   }
 

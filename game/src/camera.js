@@ -21,7 +21,7 @@ export function createBroadcastCamera(aspect) {
     return cameraMode;
   }
 
-  function updateBroadcastCamera(dt, elapsed, matchState, ball, players = []) {
+  function updateBroadcastCamera(dt, elapsed, matchState, ball, players = [], replay = null) {
     let lerpSpeed = 4.6;
 
     if (matchState.phase === 'TITLE') {
@@ -57,12 +57,36 @@ export function createBroadcastCamera(aspect) {
         targetLook.set(goalX, 2.2, ball.z * 0.35);
       }
       lerpSpeed = 4.0;
-    } else if (matchState.phase === 'GOAL_REPLAY') {
-      // Behind-the-Goal Reverse Cinematic Replay Camera
-      const goalX = matchState.lastGoalSide === 'right' ? 42 : -42;
-      targetPos.set(goalX, 11.5, 16);
-      targetLook.set(ball.mesh.position.x * 0.65 + (matchState.lastGoalSide === 'right' ? 10 : -10), 1.6, ball.mesh.position.z * 0.45);
-      lerpSpeed = 5.5;
+    } else if (matchState.phase === 'GOAL_REPLAY' && replay) {
+      const angleMode = replay.getActiveCameraAngle();
+      const rb = replay.getReplayBallPos();
+      const rs = replay.getReplayScorerPos();
+      const sideSign = matchState.lastGoalSide === 'right' ? 1 : -1;
+
+      if (angleMode === 'broadcast') {
+        // 1. Main Broadcast Angle
+        const fx = Math.max(-14, Math.min(14, rb.x * 0.45));
+        targetPos.set(fx, 33.5, 48.0);
+        targetLook.set(fx * 1.06, 0.9, rb.z * 0.4 - 1.5);
+      } else if (angleMode === 'behind_goal') {
+        // 2. Behind-the-Goal Angle (watching the shot soar into the net)
+        targetPos.set(sideSign * 42.5, 6.2, rb.z * 0.35 + 6.5);
+        targetLook.set(rb.x * 0.55 + sideSign * 14, Math.max(1.4, rb.y), rb.z * 0.45);
+      } else if (angleMode === 'sideline') {
+        // 3. Side-Line Cinematic Low Tracking Angle
+        targetPos.set(rb.x * 0.85, 5.4, 24.5);
+        targetLook.set(rb.x, Math.max(1.2, rb.y), rb.z);
+      } else if (angleMode === 'ball_close') {
+        // 4. Close-Up Ball Tracking Angle
+        targetPos.set(rb.x - sideSign * 8.5, Math.max(3.6, rb.y + 3.2), rb.z + 9.5);
+        targetLook.set(rb.x, rb.y, rb.z);
+      } else {
+        // 5. Scorer Celebration Close-Up Orbit Angle
+        const orbit = elapsed * 1.1;
+        targetPos.set(rs.x + Math.sin(orbit) * 10.5, 7.2, rs.z + Math.cos(orbit) * 10.5);
+        targetLook.set(rs.x, 1.7, rs.z);
+      }
+      lerpSpeed = 6.0;
     } else if (matchState.phase === 'FULLTIME') {
       targetPos.set(0, 35, 49);
       targetLook.set(0, 1.0, -2);

@@ -51,6 +51,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     lastGoalSide: null,
     lastGoalScorer: '',
     lastGoalScorerId: null,
+    lastGoalAssist: '',
+    scorePulseTeam: null,
+    scorePulseTimer: 0,
     lastRewardText: '',
     lastCompetitionNote: '',
     banner: { visible: false, kicker: '', title: '', sub: '', away: false },
@@ -278,7 +281,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       };
       audio.playWhistle(false);
     } else if (state.phase === 'GOAL_REPLAY') {
-      replay?.stopReplay();
+      replay?.stopReplay(players, referee, ball);
       state.phase = 'KICKOFF';
       state.phaseTimer = MATCH.kickoffFreezeSeconds;
       state.banner.visible = false;
@@ -440,19 +443,36 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
 
     const scorer = players.find((p) => p.id === ball.lastTouchPlayerId && p.teamId === scoringTeam)
       ?? players.find((p) => p.teamId === scoringTeam && p.role === 'ST');
+    const assistPlayer = (ball.prevTouchTeam === scoringTeam && ball.prevTouchPlayerId && ball.prevTouchPlayerId !== scorer?.id)
+      ? players.find((p) => p.id === ball.prevTouchPlayerId && p.teamId === scoringTeam)
+      : null;
+
     const scorerLabel = scorer ? `${scorer.name} #${scorer.number}` : TEAMS[scoringTeam].name;
+    const assistLabel = assistPlayer ? `${assistPlayer.name} #${assistPlayer.number}` : '';
     state.lastGoalScorer = scorerLabel;
     state.lastGoalScorerId = scorer?.id ?? null;
-    state.stats.scorers.push({ team: scoringTeam, player: scorerLabel });
+    state.lastGoalAssist = assistLabel;
+    state.scorePulseTeam = scoringTeam;
+    state.scorePulseTimer = 1.2;
+    state.stats.scorers.push({ team: scoringTeam, player: scorerLabel, assist: assistLabel });
     if (scoringTeam === 'home') {
       market?.earnReward(1.0, `Goal bonus (${scorerLabel})`);
     }
 
+    replay?.markGoalEvent({
+      scorerName: scorerLabel,
+      scorerId: scorer?.id ?? null,
+      assistName: assistLabel,
+      scoringTeam,
+      goalSide,
+    });
+
+    const assistText = assistLabel ? ` • ASSIST: ${assistLabel}` : '';
     state.banner = {
       visible: true,
       kicker: `${scoringTeam === 'home' ? state.homeClub.name : state.opponentClub.name} SCORES!`,
       title: 'GOAL!',
-      sub: `${scorerLabel} — ${impactY > 1.75 ? 'RISING TOP-CORNER FINISH' : 'CLINICAL STRIKE'}`,
+      sub: `${scorerLabel}${assistText} — ${impactY > 1.75 ? 'RISING TOP-CORNER FINISH' : 'CLINICAL STRIKE'}`,
       away: scoringTeam === 'away',
     };
 
@@ -608,6 +628,10 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
             const baseReach = opp.teamId === 'away' ? diff.stealReach : 1.24;
             const reach = opp.tackleTimer > 0 ? 1.75 : baseReach;
             if (d < reach) {
+              if (ball.lastTouchPlayerId && ball.lastTouchPlayerId !== opp.id) {
+                ball.prevTouchTeam = ball.lastTouchTeam;
+                ball.prevTouchPlayerId = ball.lastTouchPlayerId;
+              }
               ball.ownerId = opp.id;
               ball.lastTouchTeam = opp.teamId;
               ball.lastTouchPlayerId = opp.id;
@@ -634,6 +658,10 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
         }
       }
       if (closest) {
+        if (ball.lastTouchPlayerId && ball.lastTouchPlayerId !== closest.id) {
+          ball.prevTouchTeam = ball.lastTouchTeam;
+          ball.prevTouchPlayerId = ball.lastTouchPlayerId;
+        }
         ball.ownerId = closest.id;
         ball.lastTouchTeam = closest.teamId;
         ball.lastTouchPlayerId = closest.id;
@@ -699,8 +727,14 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       return;
     }
 
+    if (state.scorePulseTimer > 0) {
+      state.scorePulseTimer = Math.max(0, state.scorePulseTimer - dt);
+    }
+
     if (state.phase === 'GOAL_REPLAY') {
-      const done = replay ? replay.stepReplay(players, ball, animatePlayerRig, dt) : true;
+      if (input?.replayCamPressed) replay?.cycleCameraMode();
+      if (input?.replayAgainPressed) replay?.replayAgain();
+      const done = replay ? replay.stepReplay(players, referee, ball, dt) : true;
       if (input?.skipPressed || done) {
         skipCinematic();
       }
@@ -716,7 +750,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     } else if (state.phase === 'PLAYING') {
       state.clockSeconds += dt;
       stepPossessionAndControls(input, dt);
-      replay?.recordFrame(players, ball);
+      replay?.recordFrame(players, referee, ball, null);
 
       if (!ball.ownerId) {
         stepBallPhysics(ball, dt, {
@@ -774,9 +808,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       if (state.slowMoTimer > 0) state.slowMoTimer = Math.max(0, state.slowMoTimer - dt);
       state.phaseTimer -= dt;
       stepBallPhysics(ball, simDt);
-      replay?.recordFrame(players, ball);
+      replay?.recordFrame(players, referee, ball, state.lastGoalTeam);
       if (state.phaseTimer <= 0) {
-        if (replay && replay.startReplay()) {
+        if (replay && replay.startReplay(players)) {
           state.phase = 'GOAL_REPLAY';
           state.banner.visible = false;
         } else {
