@@ -64,11 +64,15 @@
         <span id="nameplate-text">#10 K. VARGAS</span>
       </div>
 
+      <!-- Cinematic Replay Letterbox Bars -->
+      <div id="replay-letterbox-top" class="replay-letterbox top hidden"></div>
+      <div id="replay-letterbox-bottom" class="replay-letterbox bottom hidden"></div>
+
       <!-- Broadcast Instant Replay TV Bug & Full Replay Control Bar -->
       <div id="replay-bug" class="replay-bug hidden">
         <span class="replay-dot"></span>
         <span id="replay-bug-label">INSTANT REPLAY • AUTO DIRECTOR</span>
-        <span id="replay-speed-badge" class="replay-speed-pill">0.28x</span>
+        <span id="replay-speed-badge" class="replay-speed-pill">0.24x</span>
       </div>
 
       <section id="replay-dock" class="hud-panel replay-dock hidden">
@@ -76,8 +80,10 @@
           <div>
             <span class="replay-kicker">GOAL REPLAY</span>
             <strong id="replay-scorer-line" class="replay-scorer-line">K. VARGAS #10 • ASSIST: L. FERREIRA #8</strong>
+            <span id="replay-timecode" class="replay-timecode">00:00.0 / 00:12.0</span>
           </div>
           <div class="replay-action-btns">
+            <button id="btn-replay-pause" class="mini-hud-btn" type="button">⏸ PAUSE (P)</button>
             <button id="btn-replay-again" class="mini-hud-btn" type="button">↺ REPLAY (R)</button>
             <button id="btn-skip-replay" class="primary-btn compact-btn" type="button">SKIP TO KICKOFF</button>
           </div>
@@ -99,7 +105,7 @@
             <button class="choice-pill" data-rcam="scorer" type="button">SCORER</button>
           </div>
           <div class="replay-btn-group">
-            <span class="replay-group-label">SPEED</span>
+            <span class="replay-group-label">SPEED (M)</span>
             <button class="choice-pill active" data-rspeed="auto" type="button">AUTO</button>
             <button class="choice-pill" data-rspeed="0.25" type="button">0.25x</button>
             <button class="choice-pill" data-rspeed="0.5" type="button">0.5x</button>

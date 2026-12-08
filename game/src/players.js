@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TEAMS } from './config.js';
 import { createJerseyTexture } from './textures.js';
+import { applyBlendedCelebrationPose } from './celebrations.js';
 
 export function createPlayerRig(teamId, spec) {
   const team = TEAMS[teamId];
@@ -195,11 +196,21 @@ export function createPlayerRig(teamId, spec) {
     diveDir: 0,
     gkReactTimer: 0,
     runCycle: 0,
+    celebrationId: spec.celebrationId ?? 'knee_slide',
+    celebration: {
+      active: false,
+      id: 'none',
+      code: 0,
+      role: 'none',
+      phase: 'none',
+      time: 0,
+      blend: 0,
+    },
     isSelected: false,
     isPassTarget: false,
     isPressing: false,
     mesh: root,
-    parts: { body, torso, jerseyMat, leftArm, rightArm, leftLeg, rightLeg, selectRing, staminaArc, pressRing, targetRing },
+    parts: { body, headGroup, torso, jerseyMat, leftArm, rightArm, leftLeg, rightLeg, selectRing, staminaArc, pressRing, targetRing },
   };
 }
 
@@ -214,6 +225,7 @@ export function applyPlayerUpgrade(player, spec) {
   player.pass = spec.pass;
   player.morale = spec.morale ?? player.morale;
   player.stamina = spec.stamina ?? 100;
+  if (spec.celebrationId) player.celebrationId = spec.celebrationId;
 
   const newTex = createJerseyTexture(
     isGK ? team.gkHex : team.primaryHex,
@@ -272,7 +284,7 @@ export function createRefereeRig() {
 
 export function animatePlayerRig(player, dt, celebrating = false) {
   const speed = Math.hypot(player.vx, player.vz);
-  const { body, leftArm, rightArm, leftLeg, rightLeg, selectRing, staminaArc, pressRing, targetRing } = player.parts;
+  const { body, headGroup, leftArm, rightArm, leftLeg, rightLeg, selectRing, staminaArc, pressRing, targetRing } = player.parts;
 
   player.displayFacing = lerpAngle(player.displayFacing ?? player.facing, player.facing, Math.min(1, dt * 13));
   player.mesh.position.set(player.x, 0, player.z);
@@ -292,14 +304,33 @@ export function animatePlayerRig(player, dt, celebrating = false) {
   if (player.tackleTimer > 0) player.tackleTimer = Math.max(0, player.tackleTimer - dt);
   if (player.diveTimer > 0) player.diveTimer = Math.max(0, player.diveTimer - dt);
 
+  // Advance locomotion cycle whenever moving so run-in -> celebration blends smoothly
+  if (speed > 0.35) {
+    player.runCycle += dt * (4.5 + speed * 0.72);
+  }
+
+  // Smooth Celebration / Conceding Reaction Animation State Machine
+  const cs = player.celebration;
+  if (cs?.active && cs.id !== 'none') {
+    if (cs.blend < 0.99 && speed > 0.35) {
+      // Base running stride underneath while blending into celebration
+      const sw = Math.sin(player.runCycle) * Math.min(1.05, speed * 0.085);
+      const damp = Math.min(1, dt * 12);
+      leftLeg.rotation.x += (sw - leftLeg.rotation.x) * damp;
+      rightLeg.rotation.x += (-sw - rightLeg.rotation.x) * damp;
+      leftArm.rotation.x += (-sw * 0.85 - leftArm.rotation.x) * damp;
+      rightArm.rotation.x += (sw * 0.85 - rightArm.rotation.x) * damp;
+      body.position.y += (Math.abs(Math.cos(player.runCycle)) * 0.09 - body.position.y) * damp;
+    }
+    if (cs.blend > 0.01) {
+      applyBlendedCelebrationPose(player, cs.id, cs.time, cs.blend, dt, false);
+    }
+    return;
+  }
+
   if (celebrating) {
     player.runCycle += dt * 11;
-    body.position.y = Math.abs(Math.sin(player.runCycle)) * 0.65;
-    body.rotation.z = 0;
-    leftArm.rotation.x = -2.4 + Math.sin(player.runCycle * 1.5) * 0.35;
-    rightArm.rotation.x = -2.4 - Math.sin(player.runCycle * 1.5) * 0.35;
-    leftLeg.rotation.x = Math.sin(player.runCycle) * 0.4;
-    rightLeg.rotation.x = -Math.sin(player.runCycle) * 0.4;
+    applyBlendedCelebrationPose(player, player.celebrationId ?? 'arms_raised', player.runCycle * 0.12, 1, dt, false);
     return;
   }
 
@@ -313,17 +344,26 @@ export function animatePlayerRig(player, dt, celebrating = false) {
     return;
   }
 
-  body.rotation.z *= 0.8;
+  // Smooth damping back to neutral locomotion pose (prevents abrupt snaps after celebration)
+  const damp = Math.min(1, dt * 12);
+  body.rotation.z *= 0.82;
+  leftArm.rotation.z *= 0.82;
+  rightArm.rotation.z *= 0.82;
+  leftLeg.rotation.z *= 0.82;
+  rightLeg.rotation.z *= 0.82;
+  if (headGroup) {
+    headGroup.rotation.x *= 0.82;
+    headGroup.rotation.y *= 0.82;
+  }
 
   if (speed > 0.35) {
-    player.runCycle += dt * (4.5 + speed * 0.72);
     const swing = Math.sin(player.runCycle) * Math.min(1.05, speed * 0.085);
-    leftLeg.rotation.x = swing;
-    rightLeg.rotation.x = -swing;
-    leftArm.rotation.x = -swing * 0.85;
-    rightArm.rotation.x = swing * 0.85;
-    body.position.y = Math.abs(Math.cos(player.runCycle)) * 0.09;
-    body.rotation.x = Math.min(0.2, speed * 0.014);
+    leftLeg.rotation.x += (swing - leftLeg.rotation.x) * damp;
+    rightLeg.rotation.x += (-swing - rightLeg.rotation.x) * damp;
+    leftArm.rotation.x += (-swing * 0.85 - leftArm.rotation.x) * damp;
+    rightArm.rotation.x += (swing * 0.85 - rightArm.rotation.x) * damp;
+    body.position.y += (Math.abs(Math.cos(player.runCycle)) * 0.09 - body.position.y) * damp;
+    body.rotation.x += (Math.min(0.2, speed * 0.014) - body.rotation.x) * damp;
   } else {
     leftLeg.rotation.x *= 0.82;
     rightLeg.rotation.x *= 0.82;

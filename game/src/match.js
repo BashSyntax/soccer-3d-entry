@@ -2,8 +2,10 @@ import { CLUB_BADGES, DIFFICULTIES, FORMATIONS, INITIAL_BENCH, KIT_PRESETS, MATC
 import { animatePlayerRig, applyClubKitColors, applyPlayerUpgrade, createPlayerRig, createRefereeRig } from './players.js';
 import { kickBall, resetBallToCenter, stepBallPhysics } from './ball.js';
 import { clampToPitch, findBestPassTarget, movePlayerToward, updateTeamTactics } from './tactics.js';
+import { createCelebrationSystem } from './celebrations.js';
 
 export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market = null, competitions = null, atmosphere = null, replay = null) {
+  const celebrations = createCelebrationSystem();
   const players = [];
   for (const teamId of ['home', 'away']) {
     for (const spec of TEAMS[teamId].roster) {
@@ -170,6 +172,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
   function returnToMainMenu() {
     state.phase = 'TITLE';
     state.banner.visible = false;
+    celebrations.resetAllCelebrations(players);
     placePlayersForKickoff('home');
   }
 
@@ -219,6 +222,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
   }
 
   function placePlayersForKickoff(kickoffTeam = 'home') {
+    celebrations.resetAllCelebrations(players);
     for (const p of players) {
       p.x = p.anchor.x;
       p.z = p.anchor.z;
@@ -282,6 +286,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       audio.playWhistle(false);
     } else if (state.phase === 'GOAL_REPLAY') {
       replay?.stopReplay(players, referee, ball);
+      cameraRig.resetReplayCameraState?.();
       state.phase = 'KICKOFF';
       state.phaseTimer = MATCH.kickoffFreezeSeconds;
       state.banner.visible = false;
@@ -426,7 +431,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
   }
 
   function handleGoal(goalSide, scoringTeam, impactY, impactZ) {
-    if (state.phase !== 'PLAYING') return;
+    if (state.phase !== 'PLAYING' || replay?.isActive()) return;
 
     state.score[scoringTeam] += 1;
     state.phase = 'GOAL_CELEBRATION';
@@ -465,6 +470,10 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       assistName: assistLabel,
       scoringTeam,
       goalSide,
+    });
+
+    celebrations.startGoalCelebration(players, scorer, scoringTeam, goalSide, {
+      duration: MATCH.goalCelebrationSeconds,
     });
 
     const assistText = assistLabel ? ` • ASSIST: ${assistLabel}` : '';
@@ -734,6 +743,8 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     if (state.phase === 'GOAL_REPLAY') {
       if (input?.replayCamPressed) replay?.cycleCameraMode();
       if (input?.replayAgainPressed) replay?.replayAgain();
+      if (input?.replayPausePressed) replay?.togglePause();
+      if (input?.replaySlowMoPressed) replay?.toggleSlowMo();
       const done = replay ? replay.stepReplay(players, referee, ball, dt) : true;
       if (input?.skipPressed || done) {
         skipCinematic();
@@ -808,6 +819,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       if (state.slowMoTimer > 0) state.slowMoTimer = Math.max(0, state.slowMoTimer - dt);
       state.phaseTimer -= dt;
       stepBallPhysics(ball, simDt);
+      celebrations.stepCelebration(players, dt, atmosphere);
       replay?.recordFrame(players, referee, ball, state.lastGoalTeam);
       if (state.phaseTimer <= 0) {
         if (replay && replay.startReplay(players)) {
@@ -852,6 +864,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     players,
     bench,
     referee,
+    celebrations,
     startNewMatch,
     skipCinematic,
     returnToMainMenu,

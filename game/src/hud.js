@@ -80,6 +80,10 @@ export function createHudController() {
     replaySpeedBadge: document.getElementById('replay-speed-badge'),
     replayDock: document.getElementById('replay-dock'),
     replayScorerLine: document.getElementById('replay-scorer-line'),
+    replayTimecode: document.getElementById('replay-timecode'),
+    replayPauseBtn: document.getElementById('btn-replay-pause'),
+    replayLetterboxTop: document.getElementById('replay-letterbox-top'),
+    replayLetterboxBottom: document.getElementById('replay-letterbox-bottom'),
     replayProgress: document.getElementById('replay-progress'),
     replayGoalPip: document.getElementById('replay-goal-pip'),
     playerHud: document.getElementById('player-hud'),
@@ -427,6 +431,8 @@ export function createHudController() {
     const inReplay = matchState.phase === 'GOAL_REPLAY';
     if (el.replayBug) el.replayBug.classList.toggle('hidden', !inReplay);
     if (el.replayDock) el.replayDock.classList.toggle('hidden', !inReplay);
+    if (el.replayLetterboxTop) el.replayLetterboxTop.classList.toggle('hidden', !inReplay);
+    if (el.replayLetterboxBottom) el.replayLetterboxBottom.classList.toggle('hidden', !inReplay);
     if (el.playerHud) el.playerHud.classList.toggle('hidden', inReplay);
     if (el.radarPanel) el.radarPanel.classList.toggle('hidden', inReplay);
     if (el.controlsHud) el.controlsHud.classList.toggle('hidden', inReplay);
@@ -434,12 +440,30 @@ export function createHudController() {
     if (inReplay && replay) {
       const meta = replay.getGoalMeta();
       const angle = replay.getActiveCameraAngle().replace('_', ' ').toUpperCase();
+      const isPaused = replay.isPaused ? replay.isPaused() : false;
+      const isSlowMo = replay.isSlowMo ? replay.isSlowMo() : false;
       const effSpeed = replay.getEffectiveSpeed();
-      if (el.replayBugLabel) el.replayBugLabel.textContent = `INSTANT REPLAY • ${angle}`;
-      if (el.replaySpeedBadge) el.replaySpeedBadge.textContent = `${effSpeed.toFixed(2)}x`;
+      const modeTag = isPaused ? 'PAUSED' : (isSlowMo ? 'SLOW-MO REPLAY' : 'INSTANT REPLAY');
+      if (el.replayBug) {
+        el.replayBug.classList.toggle('is-paused', isPaused);
+        el.replayBug.classList.toggle('is-slowmo', isSlowMo);
+      }
+      if (el.replayBugLabel) el.replayBugLabel.textContent = `${modeTag} • ${angle}`;
+      if (el.replaySpeedBadge) {
+        el.replaySpeedBadge.textContent = isPaused ? 'PAUSED' : `${effSpeed.toFixed(2)}x`;
+      }
+      if (el.replayPauseBtn) {
+        el.replayPauseBtn.textContent = isPaused ? '▶ RESUME (P)' : '⏸ PAUSE (P)';
+        el.replayPauseBtn.classList.toggle('active-pause', isPaused);
+      }
       if (el.replayScorerLine) {
         const assistStr = meta.assistName ? ` • ASSIST: ${meta.assistName}` : '';
         el.replayScorerLine.textContent = `${meta.scorerName}${assistStr}`;
+      }
+      if (el.replayTimecode && replay.getCurrentTimeSeconds && replay.getClipDurationSeconds) {
+        const cur = replay.getCurrentTimeSeconds().toFixed(1).padStart(4, '0');
+        const dur = replay.getClipDurationSeconds().toFixed(1).padStart(4, '0');
+        el.replayTimecode.textContent = `${cur}s / ${dur}s`;
       }
       if (el.replayProgress) el.replayProgress.style.width = `${(replay.getProgress() * 100).toFixed(1)}%`;
       if (el.replayGoalPip) el.replayGoalPip.style.left = `${(replay.getGoalMarkerRatio() * 100).toFixed(1)}%`;

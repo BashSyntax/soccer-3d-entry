@@ -11,6 +11,7 @@ import { createTransferMarket } from './market.js';
 import { createCompetitionManager } from './competitions.js';
 import { createAtmosphereSystem } from './atmosphere.js';
 import { createReplaySystem } from './replay.js';
+import { createCinematicPostProcessor } from './cinematicPost.js';
 
 async function loadShaderText(path) {
   const res = await fetch(path);
@@ -62,7 +63,8 @@ async function bootstrapStrikerDome() {
 
   const stadium = buildStadium(scene, { vert, frag });
   const atmosphere = createAtmosphereSystem(scene, { hemiLight, keyLight, rimLight }, stadium.skyDome);
-  const replay = createReplaySystem(13, 720);
+  const replay = createReplaySystem(13, 960);
+  const cinematicPost = createCinematicPostProcessor(renderer);
   const ball = createBall(scene);
   const cameraRig = createBroadcastCamera(window.innerWidth / window.innerHeight);
   const audio = createMatchAudio();
@@ -251,6 +253,10 @@ async function bootstrapStrikerDome() {
     match.skipCinematic();
   });
 
+  document.getElementById('btn-replay-pause')?.addEventListener('click', () => {
+    replay.togglePause();
+  });
+
   document.getElementById('btn-replay-again')?.addEventListener('click', () => {
     replay.replayAgain();
   });
@@ -386,6 +392,7 @@ async function bootstrapStrikerDome() {
     cameraRig.camera.aspect = w / h;
     cameraRig.camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    cinematicPost.resize();
   });
 
   refreshAllMenuPanels();
@@ -396,6 +403,8 @@ async function bootstrapStrikerDome() {
     competitions,
     atmosphere,
     replay,
+    celebrations: match.celebrations,
+    cinematicPost,
     ball,
     stadium,
     cameraRig,
@@ -426,13 +435,17 @@ async function bootstrapStrikerDome() {
         match.step(PHYSICS.fixedDt, latestInput);
         stadium.updateStadium(PHYSICS.fixedDt, elapsed);
         atmosphere.updateAtmosphere(PHYSICS.fixedDt);
-        cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball, match.players, replay);
+        cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball, match.players, replay, match.celebrations);
       }
       accumulator -= PHYSICS.fixedDt;
     }
 
     hud.updateHud(match.state, match.players, ball, latestInput, market.state, competitions, atmosphere, cameraRig.camera, replay);
-    renderer.render(scene, cameraRig.camera);
+    if (match.state.phase === 'GOAL_REPLAY' && cinematicPost.isSupported()) {
+      cinematicPost.render(scene, cameraRig.camera, cameraRig.getCinematicParams());
+    } else {
+      renderer.render(scene, cameraRig.camera);
+    }
   }
 
   requestAnimationFrame(frame);

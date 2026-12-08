@@ -1435,7 +1435,51 @@ kbd {
   transition: transform 0.22s ease, color 0.22s ease;
 }
 
-/* AAA Broadcast Replay Control Dock */
+/* AAA Broadcast Replay Control Dock & Cinematic Letterbox */
+.replay-letterbox {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 30px;
+  background: linear-gradient(180deg, rgba(4, 8, 16, 0.92), rgba(4, 8, 16, 0.72));
+  pointer-events: none;
+  z-index: 18;
+}
+
+.replay-letterbox.top {
+  top: 0;
+  border-bottom: 1px solid rgba(255, 202, 58, 0.18);
+}
+
+.replay-letterbox.bottom {
+  bottom: 0;
+  background: linear-gradient(0deg, rgba(4, 8, 16, 0.92), rgba(4, 8, 16, 0.72));
+  border-top: 1px solid rgba(255, 202, 58, 0.18);
+}
+
+.replay-bug.is-paused {
+  border-color: rgba(255, 202, 58, 0.75);
+}
+
+.replay-bug.is-slowmo {
+  border-color: rgba(66, 232, 255, 0.72);
+}
+
+.replay-timecode {
+  display: inline-block;
+  margin-left: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: rgba(215, 232, 248, 0.78);
+}
+
+.mini-hud-btn.active-pause {
+  background: linear-gradient(135deg, #ffca3a, #e8890c);
+  color: #0b131e;
+  border-color: #ffe27a;
+}
+
 .replay-speed-pill {
   padding: 2px 7px;
   border-radius: 5px;

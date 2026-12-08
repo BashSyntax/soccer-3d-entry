@@ -15,6 +15,8 @@ export function createInputController(canvas, camera) {
   let cameraToggleQueued = false;
   let replayCamQueued = false;
   let replayAgainQueued = false;
+  let replayPauseQueued = false;
+  let replaySlowMoQueued = false;
   let skipQueued = false;
   let shotCharging = false;
   let shotCharge = 0;
@@ -39,7 +41,13 @@ export function createInputController(canvas, camera) {
     if (code === 'KeyR') {
       replayAgainQueued = true;
     }
-    if (code === 'Enter') {
+    if (code === 'KeyP') {
+      replayPauseQueued = true;
+    }
+    if (code === 'KeyM') {
+      replaySlowMoQueued = true;
+    }
+    if (code === 'Enter' || code === 'Escape') {
       skipQueued = true;
     }
     if (code === 'KeyK') {
@@ -123,6 +131,8 @@ export function createInputController(canvas, camera) {
       cameraTogglePressed: cameraToggleQueued,
       replayCamPressed: replayCamQueued,
       replayAgainPressed: replayAgainQueued,
+      replayPausePressed: replayPauseQueued,
+      replaySlowMoPressed: replaySlowMoQueued,
       skipPressed: skipQueued,
       shotCharging,
       shotCharge,
@@ -138,6 +148,8 @@ export function createInputController(canvas, camera) {
     cameraToggleQueued = false;
     replayCamQueued = false;
     replayAgainQueued = false;
+    replayPauseQueued = false;
+    replaySlowMoQueued = false;
     skipQueued = false;
     shotReleasedPower = 0;
     return out;
