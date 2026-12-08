@@ -98,39 +98,82 @@
       </aside>
     </div>
 
-    <!-- Main Menu Club Hub (Landing Screen — Does Not Drop Straight Into Match) -->
-    <div id="title-overlay" class="modal-backdrop">
-      <div class="hub-shell">
-        <div class="hub-topbar">
+    <!-- Full-Screen Console Sports Main Menu (PES / Winning Eleven Style — Pitch Hidden Until Kick Off) -->
+    <div id="title-overlay" class="pes-menu-screen">
+      <div class="pes-bg-flares"></div>
+      <div class="pes-container">
+        <header class="hub-topbar pes-topbar">
           <div class="hub-brand">
             <img class="hub-logo-avatar" src="./assets/solaris-captain.png" alt="Solaris FC" />
             <div>
-              <div class="modal-kicker">ORIGINAL 3D TACTICAL SOCCER &amp; CLUB MANAGER</div>
+              <div class="modal-kicker">STRIKER DOME CHAMPIONSHIP EDITION • 2026</div>
               <h1 class="hub-title">STRIKER DOME <span class="accent-gold">3D</span></h1>
             </div>
           </div>
           <div class="hub-status-pills">
             <div class="hub-stat-box">
-              <span class="budget-caption">BUDGET</span>
+              <span class="budget-caption">CLUB BUDGET</span>
               <span id="menu-budget-val" class="budget-amount">$12.0M</span>
             </div>
             <div class="hub-stat-box">
-              <span class="budget-caption">TROPHIES</span>
+              <span class="budget-caption">TROPHY CABINET</span>
               <span id="menu-trophies-val" class="trophy-amount">0 CUP • 0 LG</span>
             </div>
             <button id="btn-sound" class="secondary-btn compact-btn" type="button">AUDIO: ON</button>
           </div>
-        </div>
+        </header>
 
-        <nav class="hub-nav">
-          <button class="hub-tab active" data-hub="matchday" type="button">MATCHDAY</button>
-          <button class="hub-tab" data-hub="squad" type="button">SQUAD &amp; TACTICS</button>
+        <nav class="hub-nav pes-nav">
+          <button class="hub-tab active" data-hub="home" type="button">MAIN MENU</button>
+          <button class="hub-tab" data-hub="matchday" type="button">KICK OFF</button>
+          <button class="hub-tab" data-hub="squad" type="button">GAME PLAN &amp; SQUAD</button>
           <button class="hub-tab" data-hub="competitions" type="button">CUP &amp; LEAGUE</button>
           <button class="hub-tab" data-hub="market" type="button">TRANSFERS &amp; AUCTION</button>
         </nav>
 
+        <!-- TAB 0: CLASSIC PES / WINNING ELEVEN TILE HOME -->
+        <section id="hub-pane-home" class="hub-pane">
+          <div class="pes-home-grid">
+            <button class="pes-tile pes-hero-tile" data-goto="matchday" type="button">
+              <div class="tile-badge">EXHIBITION • 3D STADIUM</div>
+              <div class="pes-hero-art">
+                <img class="pes-hero-portrait" src="./assets/solaris-captain.png" alt="Solaris FC Captain" />
+                <img class="pes-hero-portrait rival" src="./assets/aurora-captain.png" alt="Aurora Captain" />
+              </div>
+              <div class="tile-title-xl">KICK OFF</div>
+              <div class="tile-desc">Jump into a live 3D floodlit match. Pick your rival club and select Easy, Pro, or Legend difficulty.</div>
+            </button>
+
+            <div class="pes-right-tiles">
+              <button class="pes-tile tile-cup" data-goto="competitions" type="button">
+                <div class="tile-badge">KNOCKOUT TOURNAMENT</div>
+                <div class="tile-title">STRIKER CUP</div>
+                <div class="tile-desc">Quarterfinal → Semifinal → Grand Final trophy run.</div>
+              </button>
+
+              <button class="pes-tile tile-league" data-goto="competitions" type="button">
+                <div class="tile-badge">SEASON TABLE</div>
+                <div class="tile-title">PREMIER LEAGUE</div>
+                <div class="tile-desc">5-club title race with points, goal difference &amp; prize money.</div>
+              </button>
+
+              <button class="pes-tile tile-squad" data-goto="squad" type="button">
+                <div class="tile-badge">MANAGER ROOM</div>
+                <div class="tile-title">GAME PLAN &amp; SQUAD</div>
+                <div class="tile-desc">Swap starters &amp; bench, check Stamina &amp; Morale, set manual tactics.</div>
+              </button>
+
+              <button class="pes-tile tile-market" data-goto="market" type="button">
+                <div class="tile-badge">FRONT OFFICE</div>
+                <div class="tile-title">TRANSFERS &amp; AUCTION</div>
+                <div class="tile-desc">Sign star players or outbid rival clubs in live Icon Auctions.</div>
+              </button>
+            </div>
+          </div>
+        </section>
+
         <!-- TAB 1: MATCHDAY -->
-        <section id="hub-pane-matchday" class="hub-pane">
+        <section id="hub-pane-matchday" class="hub-pane hidden">
           <div class="matchday-grid">
             <div class="panel-box">
               <div class="section-heading">1. SELECT COMPETITION MODE</div>

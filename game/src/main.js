@@ -77,7 +77,7 @@ async function bootstrapStrikerDome() {
   const settingsOverlay = document.getElementById('settings-overlay');
   const swapNote = document.getElementById('swap-status-note');
   let settingsOpen = false;
-  let activeHubTab = 'matchday';
+  let activeHubTab = 'home';
   let selectedStarterId = 'h-fw';
 
   function syncPills() {
@@ -133,7 +133,7 @@ async function bootstrapStrikerDome() {
     document.querySelectorAll('.hub-tab').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.hub === tabId);
     });
-    ['matchday', 'squad', 'competitions', 'market'].forEach((id) => {
+    ['home', 'matchday', 'squad', 'competitions', 'market'].forEach((id) => {
       document.getElementById(`hub-pane-${id}`)?.classList.toggle('hidden', id !== tabId);
     });
     refreshAllMenuPanels();
@@ -141,6 +141,10 @@ async function bootstrapStrikerDome() {
 
   document.querySelectorAll('.hub-tab').forEach((btn) => {
     btn.addEventListener('click', () => switchHubTab(btn.dataset.hub));
+  });
+
+  document.querySelectorAll('[data-goto]').forEach((btn) => {
+    btn.addEventListener('click', () => switchHubTab(btn.dataset.goto));
   });
 
   document.querySelectorAll('[data-mode]').forEach((btn) => {
@@ -211,8 +215,8 @@ async function bootstrapStrikerDome() {
     switchHubTab(tabId);
   }
 
-  document.getElementById('btn-ft-menu')?.addEventListener('click', () => openMenuTab('matchday'));
-  document.getElementById('btn-back-menu')?.addEventListener('click', () => openMenuTab('matchday'));
+  document.getElementById('btn-ft-menu')?.addEventListener('click', () => openMenuTab('home'));
+  document.getElementById('btn-back-menu')?.addEventListener('click', () => openMenuTab('home'));
   document.getElementById('btn-open-market')?.addEventListener('click', () => openMenuTab('market'));
 
   document.getElementById('btn-open-settings')?.addEventListener('click', () => {
