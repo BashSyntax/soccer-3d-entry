@@ -1,6 +1,7 @@
 import { applyBlendedCelebrationPose, CODE_TO_CELEBRATION } from './celebrations.js';
+import { applyGoalkeeperSavePose, CODE_TO_SAVE_TYPE } from './goalkeeper.js';
 
-const PLAYER_STRIDE = 12;
+const PLAYER_STRIDE = 13;
 
 export const REPLAY_CAMERAS = [
   { id: 'auto', label: 'AUTO DIRECTOR' },
@@ -76,6 +77,7 @@ export function createReplaySystem(playerCount = 13, maxFrames = 960) {
   let pendingImpactShake = 0;
   let lastShakeFrame = -999;
   let goalShakeTriggered = false;
+  const saveEvents = [];
 
   function clear() {
     writeHead = 0;
@@ -89,6 +91,16 @@ export function createReplaySystem(playerCount = 13, maxFrames = 960) {
     pendingImpactShake = 0;
     lastShakeFrame = -999;
     goalShakeTriggered = false;
+    saveEvents.length = 0;
+  }
+
+  function recordSaveEvent(saveEvent) {
+    if (!saveEvent) return;
+    saveEvents.push({
+      ...saveEvent,
+      frameNumber: totalFramesWritten,
+    });
+    if (saveEvents.length > 40) saveEvents.shift();
   }
 
   function recordFrame(players, referee, ball, celebratingTeam = null) {
@@ -121,6 +133,7 @@ export function createReplaySystem(playerCount = 13, maxFrames = 960) {
       arr[base + 9] = cs?.active ? cs.code : (celebratingTeam && p.teamId === celebratingTeam ? 3 : 0);
       arr[base + 10] = cs?.active ? cs.time : 0;
       arr[base + 11] = cs?.active ? cs.blend : (celebratingTeam && p.teamId === celebratingTeam ? 1 : 0);
+      arr[base + 12] = p.diveTimer > 0 ? (p.saveCode ?? 1) : 0;
     }
 
     writeHead = (writeHead + 1) % maxFrames;
@@ -304,6 +317,7 @@ export function createReplaySystem(playerCount = 13, maxFrames = 960) {
     const celebCode = Math.round(frac < 0.5 ? arrA[base + 9] : arrB[base + 9]);
     const celebTime = lerp(arrA[base + 10], arrB[base + 10], frac);
     const celebBlend = lerp(arrA[base + 11], arrB[base + 11], frac);
+    const saveCode = Math.round(frac < 0.5 ? arrA[base + 12] : arrB[base + 12]);
 
     // Visual-only update — NEVER mutates live player.x / player.z / player.vx!
     player.mesh.position.set(x, 0, z);
@@ -329,11 +343,9 @@ export function createReplaySystem(playerCount = 13, maxFrames = 960) {
     rightLeg.rotation.z = 0;
 
     if (diveTimer > 0) {
-      body.position.y = 0.38;
-      body.rotation.x = 0;
-      body.rotation.z = diveDir * 1.15;
-      leftArm.rotation.x = -2.6;
-      rightArm.rotation.x = -2.6;
+      const sType = CODE_TO_SAVE_TYPE[saveCode] ?? (diveDir < 0 ? 'dive_left' : 'dive_right');
+      const progress = 1 - Math.max(0, Math.min(1, diveTimer / 0.65));
+      applyGoalkeeperSavePose(player, sType, progress, diveDir || 1, 1 / 60, true);
       return;
     }
 
@@ -475,6 +487,8 @@ export function createReplaySystem(playerCount = 13, maxFrames = 960) {
   return {
     clear,
     recordFrame,
+    recordSaveEvent,
+    getSaveEvents: () => saveEvents,
     markGoalEvent,
     startReplay,
     replayAgain,

@@ -1,4 +1,5 @@
 import { PHYSICS, PITCH, TEAMS } from './config.js';
+import { updateAdvancedGoalkeeper } from './goalkeeper.js';
 
 export function clampToPitch(x, z, margin = 1.2) {
   return {
@@ -145,7 +146,7 @@ export function updateTeamTactics(players, teamId, ball, controlledId, pressingA
     if (player.id === controlledId) continue;
 
     if (player.role === 'GK') {
-      updateGoalkeeperAI(player, ball, dt, difficulty, actions.onGoalkeeperSave);
+      updateAdvancedGoalkeeper(player, ball, dt, difficulty, actions);
       continue;
     }
 

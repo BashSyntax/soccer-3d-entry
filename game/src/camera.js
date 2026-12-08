@@ -345,6 +345,18 @@ export function createBroadcastCamera(aspect) {
       targetPos.set(0, 35, 49);
       targetLook.set(0, 1.0, -2);
       targetFov = DEFAULT_GAMEPLAY_FOV;
+    } else if (matchState.phase === 'PLAYING' && matchState.saveCinematic?.active) {
+      // Dramatic Close-Up Goalkeeper Save Camera framing the keeper & deflected ball trajectory
+      const gk = players.find((p) => p.id === matchState.saveCinematic.gkId);
+      if (gk) {
+        const sideSign = gk.teamId === 'home' ? -1 : 1;
+        const midX = gk.x * 0.65 + ball.x * 0.35;
+        const midZ = gk.z * 0.65 + ball.z * 0.35;
+        targetPos.set(gk.x - sideSign * 11.5, 6.2, gk.z + (gk.z >= 0 ? 11.0 : -11.0));
+        targetLook.set(midX, Math.max(1.3, ball.y * 0.65), midZ);
+        targetFov = 32;
+        lerpSpeed = 6.2;
+      }
     } else if (cameraMode === 'dynamic') {
       const leadX = Math.max(-24, Math.min(24, ball.x * 0.72 + ball.vx * 0.14));
       const leadZ = Math.max(-10, Math.min(10, ball.z * 0.48));

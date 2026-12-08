@@ -76,6 +76,14 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     },
     stealCooldown: 0,
     foulCooldown: 0,
+    enableSaveCinematics: true,
+    saveCinematic: {
+      active: false,
+      timer: 0,
+      slowMo: 0,
+      gkId: null,
+      lastSave: null,
+    },
   };
 
   function getPlayerStat(playerId) {
@@ -345,6 +353,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     state.slowMoTimer = 0;
     state.introProgress = 0;
     state.foulCooldown = 0;
+    state.saveCinematic = { active: false, timer: 0, slowMo: 0, gkId: null, lastSave: null };
     state.lastCompetitionNote = '';
     state.stats = {
       possessionTicks: { home: 1, away: 1 },
@@ -653,21 +662,52 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     const aiActions = {
       onAIPass: (passer, target) => executePass(passer, target, target.x - passer.x, target.z - passer.z),
       onAIShoot: (shooter, gx, gz) => executeRisingShot(shooter, gx, gz, 0.62),
-      onGoalkeeperSave: (gk) => {
-        const clearDir = TEAMS[gk.teamId].attackDir;
-        kickBall(ball, clearDir, (gk.z > 0 ? -0.4 : 0.4), 24, 5.5, 0, gk.teamId, gk.id);
-        gk.kickTimer = 0.26;
-        state.stealCooldown = 0.32;
+      onGoalkeeperSave: (gk, saveEvent = null) => {
+        gk.kickTimer = saveEvent?.caught ? 0 : 0.24;
+        state.stealCooldown = 0.34;
         state.stats.saves[gk.teamId] += 1;
         const gkStat = getPlayerStat(gk.id);
         if (gkStat) gkStat.saves += 1;
+        replay?.recordSaveEvent?.(saveEvent);
+
         // Count deflected corner pressure when a hard shot is parried wide
-        if (Math.abs(ball.z) > PITCH.goalWidth * 0.28) {
+        if (!saveEvent?.caught && Math.abs(ball.z) > PITCH.goalWidth * 0.28) {
           const attackingTeam = gk.teamId === 'home' ? 'away' : 'home';
           state.stats.corners[attackingTeam] += 1;
         }
-        atmosphere?.pushAnnouncement('BIG SAVE!', `${gk.name} DENIES THE SHOT!`, 2.4);
-        audio.playKick(0.68);
+
+        const isSpec = Boolean(saveEvent?.isSpectacular);
+        const typeLabel = (saveEvent?.saveType ?? 'dive').replace('_', ' ').toUpperCase();
+        if (isSpec) {
+          atmosphere?.pushAnnouncement('SPECTACULAR SAVE!', `${gk.name} • ${typeLabel} (${saveEvent.shotSpeed} m/s)!`, 2.8);
+          atmosphere?.spawnTurfSpray(gk.x, gk.z, 10, true);
+          stadium?.setCrowdExcitement?.(0.92);
+          cameraRig.triggerShake(0.32);
+          if (state.enableSaveCinematics) {
+            state.saveCinematic = {
+              active: true,
+              timer: 1.25,
+              slowMo: 0.58,
+              gkId: gk.id,
+              lastSave: saveEvent,
+            };
+          }
+        } else {
+          atmosphere?.pushAnnouncement(saveEvent?.caught ? 'CLEAN CATCH' : 'BIG SAVE!', `${gk.name} (${typeLabel}) DENIES THE SHOT!`, 2.2);
+        }
+        audio.playKick(saveEvent?.caught ? 0.42 : (isSpec ? 0.82 : 0.66));
+      },
+      onGoalkeeperDistribute: (gk) => {
+        const clearDir = TEAMS[gk.teamId].attackDir;
+        const mates = players.filter((p) => p.teamId === gk.teamId && p.id !== gk.id);
+        const openMate = mates.sort((a, b) => (b.x - a.x) * clearDir)[0];
+        if (openMate) {
+          executePass(gk, openMate, openMate.x - gk.x, openMate.z - gk.z);
+        } else {
+          kickBall(ball, clearDir, (gk.z > 0 ? -0.35 : 0.35), 24, 5.2, 0, gk.teamId, gk.id);
+          gk.kickTimer = 0.26;
+          audio.playKick(0.62);
+        }
       },
     };
 
@@ -846,12 +886,24 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
         state.banner.visible = false;
       }
     } else if (state.phase === 'PLAYING') {
-      state.clockSeconds += dt;
-      stepPossessionAndControls(input, dt);
+      let simDt = dt;
+      if (state.saveCinematic?.active) {
+        state.saveCinematic.timer = Math.max(0, state.saveCinematic.timer - dt);
+        if (state.saveCinematic.slowMo > 0) {
+          state.saveCinematic.slowMo = Math.max(0, state.saveCinematic.slowMo - dt);
+          simDt = dt * 0.45;
+        }
+        if (state.saveCinematic.timer <= 0) {
+          state.saveCinematic.active = false;
+        }
+      }
+
+      state.clockSeconds += simDt;
+      stepPossessionAndControls(input, simDt);
       replay?.recordFrame(players, referee, ball, null);
 
       if (!ball.ownerId) {
-        stepBallPhysics(ball, dt, {
+        stepBallPhysics(ball, simDt, {
           onGoal: handleGoal,
           onPostHit: () => {
             audio.playPostClang();
@@ -862,8 +914,8 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
         // Keep ball mesh synced while dribbling
         ball.mesh.position.set(ball.x, ball.y, ball.z);
         ball.shadow.position.set(ball.x, 0.03, ball.z);
-        ball.mesh.rotation.z -= (ball.vx * dt) / PHYSICS.ballRadius;
-        ball.mesh.rotation.x += (ball.vz * dt) / PHYSICS.ballRadius;
+        ball.mesh.rotation.z -= (ball.vx * simDt) / PHYSICS.ballRadius;
+        ball.mesh.rotation.x += (ball.vz * simDt) / PHYSICS.ballRadius;
         for (const node of ball.trailNodes) node.mat.opacity *= 0.82;
       }
 

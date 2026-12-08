@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TEAMS } from './config.js';
 import { createJerseyTexture } from './textures.js';
 import { applyBlendedCelebrationPose } from './celebrations.js';
+import { applyGoalkeeperSavePose } from './goalkeeper.js';
 
 export function createPlayerRig(teamId, spec) {
   const team = TEAMS[teamId];
@@ -193,7 +194,12 @@ export function createPlayerRig(teamId, spec) {
     tackleTimer: 0,
     feintTimer: 0,
     diveTimer: 0,
+    diveDuration: 0.65,
     diveDir: 0,
+    saveType: 'dive_right',
+    saveCode: 0,
+    saveCooldown: 0,
+    saveCatchHold: 0,
     gkReactTimer: 0,
     runCycle: 0,
     celebrationId: spec.celebrationId ?? 'knee_slide',
@@ -335,12 +341,10 @@ export function animatePlayerRig(player, dt, celebrating = false) {
   }
 
   if (player.diveTimer > 0) {
-    body.position.y = 0.38;
-    body.rotation.z = player.diveDir * 1.15;
-    leftArm.rotation.x = -2.6;
-    rightArm.rotation.x = -2.6;
-    leftLeg.rotation.x = 0.25;
-    rightLeg.rotation.x = -0.25;
+    const dur = Math.max(0.15, player.diveDuration ?? 0.65);
+    const progress = 1 - Math.max(0, Math.min(1, player.diveTimer / dur));
+    const sType = player.saveType ?? (player.diveDir < 0 ? 'dive_left' : 'dive_right');
+    applyGoalkeeperSavePose(player, sType, progress, player.diveDir || 1, dt, false);
     return;
   }
 
