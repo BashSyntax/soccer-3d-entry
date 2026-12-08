@@ -888,5 +888,311 @@ kbd {
   background: rgba(255, 255, 255, 0.05);
   font-size: 12px;
   color: #cfe3f5;
+  margin-bottom: 10px;
+}
+
+/* Main Menu Club Hub Shell */
+.hub-shell {
+  width: min(1020px, 95vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 20px 24px;
+  border-radius: 18px;
+  background: rgba(8, 16, 28, 0.93);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72);
+}
+
+.hub-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
   margin-bottom: 14px;
+}
+
+.hub-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hub-logo-avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px solid #ffca3a;
+  object-fit: cover;
+}
+
+.hub-title {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.05;
+}
+
+.hub-status-pills {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hub-stat-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.trophy-amount {
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffca3a;
+}
+
+.compact-btn {
+  padding: 9px 14px;
+  font-size: 12px;
+}
+
+.hub-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.hub-tab {
+  cursor: pointer;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #c8dced;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+
+.hub-tab.active {
+  background: linear-gradient(135deg, #ffca3a, #e8890c);
+  color: #0b131e;
+  border-color: #ffe27a;
+}
+
+.matchday-grid, .squad-grid, .comp-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 14px;
+}
+
+.panel-box {
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.section-heading {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #6ceeff;
+  margin-bottom: 9px;
+}
+
+.section-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.mode-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mode-card {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e4f0fa;
+}
+
+.mode-card strong {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.mode-card span {
+  font-size: 10px;
+  color: rgba(215, 232, 248, 0.72);
+  line-height: 1.3;
+}
+
+.mode-card.active {
+  background: rgba(255, 202, 58, 0.16);
+  border-color: #ffca3a;
+  color: #ffe27a;
+}
+
+.sub-section {
+  margin-top: 12px;
+}
+
+.left-align {
+  justify-content: flex-start;
+}
+
+.fixture-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: center;
+}
+
+.compact-matchup {
+  margin: 12px 0;
+}
+
+.fixture-tip {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #c2d7ea;
+  margin-bottom: 14px;
+}
+
+.wide-btn {
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* Squad Roster Cards with Stamina & Morale Bars */
+.roster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sub-gap {
+  margin-top: 12px;
+}
+
+.roster-card {
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 44px 1fr 118px 118px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.roster-card:hover {
+  border-color: rgba(255, 202, 58, 0.6);
+}
+
+.roster-card.selected-swap {
+  background: rgba(255, 202, 58, 0.18);
+  border-color: #ffca3a;
+}
+
+.mini-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  color: rgba(220, 234, 248, 0.8);
+}
+
+.mini-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.mini-fill-stam {
+  height: 100%;
+  background: linear-gradient(90deg, #27d17f, #9df55e);
+}
+
+.mini-fill-morale {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #ffca3a);
+}
+
+.tactic-block {
+  margin-bottom: 12px;
+}
+
+/* Cup Bracket & League Table */
+.bracket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bracket-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.bracket-row.current-round {
+  border-color: #ffca3a;
+  background: rgba(255, 202, 58, 0.15);
+  color: #ffe27a;
+}
+
+.league-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.league-table th, .league-table td {
+  padding: 7px 6px;
+  text-align: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.league-table th {
+  font-size: 10px;
+  color: #6ceeff;
+  letter-spacing: 0.08em;
+}
+
+.league-table td:nth-child(2), .league-table th:nth-child(2) {
+  text-align: left;
+}
+
+.league-table tr.home-row {
+  background: rgba(255, 202, 58, 0.14);
+  color: #ffe27a;
+  font-weight: 800;
 }

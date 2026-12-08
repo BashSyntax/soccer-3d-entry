@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Striker Dome 3D — Original 3D Tactical Soccer</title>
+  <title>Striker Dome 3D — Tactical 3D Soccer &amp; Club Manager</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
@@ -17,143 +17,310 @@
   <div id="viewport-root">
     <canvas id="stadium-canvas"></canvas>
 
-    <!-- Broadcast Scoreboard Top Center -->
-    <header id="scoreboard-bar" class="hud-panel">
-      <div class="team-pill home-pill">
-        <img id="home-portrait" class="captain-avatar" src="./assets/solaris-captain.png" alt="Solaris FC Captain" />
-        <div class="team-meta">
-          <span class="team-tag">SOL</span>
-          <span class="team-full">SOLARIS FC</span>
+    <!-- In-Match Broadcast HUD (hidden on Main Menu) -->
+    <div id="match-hud-layer" class="hidden">
+      <header id="scoreboard-bar" class="hud-panel">
+        <div class="team-pill home-pill">
+          <img id="home-portrait" class="captain-avatar" src="./assets/solaris-captain.png" alt="Solaris FC Captain" />
+          <div class="team-meta">
+            <span class="team-tag">SOL</span>
+            <span class="team-full">SOLARIS FC</span>
+          </div>
+          <div class="kit-swatch home-swatch"></div>
         </div>
-        <div class="kit-swatch home-swatch"></div>
-      </div>
 
-      <div class="score-center">
-        <div class="score-digits">
-          <span id="score-home" class="score-num">0</span>
-          <span class="score-sep">:</span>
-          <span id="score-away" class="score-num">0</span>
+        <div class="score-center">
+          <div class="score-digits">
+            <span id="score-home" class="score-num">0</span>
+            <span class="score-sep">:</span>
+            <span id="score-away" class="score-num">0</span>
+          </div>
+          <div class="clock-row">
+            <span id="match-half" class="half-badge">1ST</span>
+            <span id="match-clock" class="clock-text">00:00</span>
+          </div>
         </div>
-        <div class="clock-row">
-          <span id="match-half" class="half-badge">1ST</span>
-          <span id="match-clock" class="clock-text">00:00</span>
+
+        <div class="team-pill away-pill">
+          <div id="away-swatch" class="kit-swatch away-swatch"></div>
+          <div class="team-meta away-meta">
+            <span id="away-tag" class="team-tag">AUR</span>
+            <span id="away-full" class="team-full">AURORA UTD</span>
+          </div>
+          <img id="away-portrait" class="captain-avatar" src="./assets/aurora-captain.png" alt="Opponent Captain" />
         </div>
-      </div>
+      </header>
 
-      <div class="team-pill away-pill">
-        <div class="kit-swatch away-swatch"></div>
-        <div class="team-meta away-meta">
-          <span class="team-tag">AUR</span>
-          <span class="team-full">AURORA UTD</span>
+      <nav id="club-bar" class="hud-panel club-bar">
+        <span id="hud-diff-badge" class="pill-chip diff-chip">PRO</span>
+        <span id="hud-budget" class="pill-chip budget-chip">$12.0M</span>
+        <button id="btn-open-market" class="mini-hud-btn" type="button">MARKET</button>
+        <button id="btn-open-settings" class="mini-hud-btn" type="button">TACTICS</button>
+        <button id="btn-back-menu" class="mini-hud-btn" type="button">MENU</button>
+      </nav>
+
+      <section id="event-banner" class="event-banner hidden" aria-live="polite">
+        <div class="event-kicker" id="event-kicker">STRIKER DOME LIVE</div>
+        <div class="event-title" id="event-title">GOAL!</div>
+        <div class="event-sub" id="event-sub">K. VARGAS #10 — TOP CORNER</div>
+      </section>
+
+      <aside id="player-hud" class="hud-panel player-card">
+        <div class="player-card-top">
+          <span id="active-jersey" class="jersey-badge">#10</span>
+          <div class="player-identity">
+            <div id="active-name" class="player-name">K. VARGAS</div>
+            <div id="active-role" class="player-role">ST • IN POSSESSION</div>
+          </div>
+          <span id="press-badge" class="tactic-badge">PRESS READY</span>
         </div>
-        <img id="away-portrait" class="captain-avatar" src="./assets/aurora-captain.png" alt="Aurora United Captain" />
-      </div>
-    </header>
-
-    <!-- Top-Right Club Budget & Quick Hub Buttons -->
-    <nav id="club-bar" class="hud-panel club-bar">
-      <span id="hud-diff-badge" class="pill-chip diff-chip">PRO</span>
-      <span id="hud-budget" class="pill-chip budget-chip">$12.0M</span>
-      <button id="btn-open-market" class="mini-hud-btn" type="button">MARKET</button>
-      <button id="btn-open-settings" class="mini-hud-btn" type="button">LEVEL</button>
-    </nav>
-
-    <!-- Dynamic Match Event / Goal Banner -->
-    <section id="event-banner" class="event-banner hidden" aria-live="polite">
-      <div class="event-kicker" id="event-kicker">STRIKER DOME LIVE</div>
-      <div class="event-title" id="event-title">GOAL!</div>
-      <div class="event-sub" id="event-sub">K. VARGAS #10 — TOP CORNER</div>
-    </section>
-
-    <!-- Bottom-Left Active Player Card & Stamina / Power Meters -->
-    <aside id="player-hud" class="hud-panel player-card">
-      <div class="player-card-top">
-        <span id="active-jersey" class="jersey-badge">#10</span>
-        <div class="player-identity">
-          <div id="active-name" class="player-name">K. VARGAS</div>
-          <div id="active-role" class="player-role">STRIKER • IN POSSESSION</div>
+        <div class="meter-row">
+          <span class="meter-label">STAMINA</span>
+          <div class="meter-track"><div id="stamina-fill" class="meter-fill stamina-fill"></div></div>
         </div>
-        <span id="press-badge" class="tactic-badge">PRESS READY</span>
-      </div>
-      <div class="meter-row">
-        <span class="meter-label">STAMINA</span>
-        <div class="meter-track">
-          <div id="stamina-fill" class="meter-fill stamina-fill"></div>
+        <div class="meter-row">
+          <span class="meter-label">SHOT LIFT</span>
+          <div class="meter-track"><div id="power-fill" class="meter-fill power-fill"></div></div>
         </div>
-      </div>
-      <div class="meter-row">
-        <span class="meter-label">SHOT LIFT</span>
-        <div class="meter-track">
-          <div id="power-fill" class="meter-fill power-fill"></div>
-        </div>
-      </div>
-    </aside>
+      </aside>
 
-    <!-- Bottom-Center Tactical Mini-Pitch Radar -->
-    <aside id="radar-panel" class="hud-panel radar-box">
-      <canvas id="tactical-radar" width="210" height="134"></canvas>
-    </aside>
+      <aside id="radar-panel" class="hud-panel radar-box">
+        <canvas id="tactical-radar" width="210" height="134"></canvas>
+      </aside>
 
-    <!-- Bottom-Right Controls Strip -->
-    <aside id="controls-hud" class="hud-panel controls-card">
-      <div class="ctrl-item"><kbd>WASD</kbd> Move</div>
-      <div class="ctrl-item"><kbd>SHIFT</kbd> Sprint</div>
-      <div class="ctrl-item"><kbd>LMB / J</kbd> Pass / Switch</div>
-      <div class="ctrl-item"><kbd>RMB / K</kbd> Rising Shot</div>
-      <div class="ctrl-item"><kbd>E / L</kbd> Press / Tackle</div>
-    </aside>
+      <aside id="controls-hud" class="hud-panel controls-card">
+        <div class="ctrl-item"><kbd>WASD</kbd> Move</div>
+        <div class="ctrl-item"><kbd>SHIFT</kbd> Sprint</div>
+        <div class="ctrl-item"><kbd>LMB / J</kbd> Pass / Switch</div>
+        <div class="ctrl-item"><kbd>RMB / K</kbd> Rising Shot</div>
+        <div class="ctrl-item"><kbd>E / L</kbd> Press / Tackle</div>
+        <div class="ctrl-item"><kbd>F</kbd> Skill Feint</div>
+      </aside>
+    </div>
 
-    <!-- Start / Title Overlay (Over Live 3D Stadium) -->
+    <!-- Main Menu Club Hub (Landing Screen — Does Not Drop Straight Into Match) -->
     <div id="title-overlay" class="modal-backdrop">
-      <div class="modal-card title-card">
-        <div class="modal-kicker">ORIGINAL 3D TACTICAL SOCCER</div>
-        <h1 class="game-title">STRIKER DOME <span class="accent-gold">3D</span></h1>
-        <p class="game-tagline">
-          Shape fluid passing moves, trigger coordinated pressing, manage stamina, and bend rising shots into the top corner under stadium floodlights.
-        </p>
-        <div class="matchup-preview">
-          <div class="club-preview">
-            <img class="preview-portrait" src="./assets/solaris-captain.png" alt="Solaris FC" />
-            <div class="club-name home-text">SOLARIS FC</div>
-            <div class="club-sub">YOU • AMBER &amp; OBSIDIAN</div>
-          </div>
-          <div class="vs-pill">VS</div>
-          <div class="club-preview">
-            <img class="preview-portrait" src="./assets/aurora-captain.png" alt="Aurora United" />
-            <div class="club-name away-text">AURORA UTD</div>
-            <div class="club-sub">AI • GLACIER CYAN</div>
-          </div>
-        </div>
-        <div class="settings-strip">
-          <div class="setting-group">
-            <span class="setting-label">DIFFICULTY LEVEL</span>
-            <div class="pill-row" id="title-diff-pills">
-              <button class="choice-pill" data-diff="rookie" type="button">ROOKIE</button>
-              <button class="choice-pill active" data-diff="pro" type="button">PRO</button>
-              <button class="choice-pill" data-diff="legend" type="button">LEGEND</button>
+      <div class="hub-shell">
+        <div class="hub-topbar">
+          <div class="hub-brand">
+            <img class="hub-logo-avatar" src="./assets/solaris-captain.png" alt="Solaris FC" />
+            <div>
+              <div class="modal-kicker">ORIGINAL 3D TACTICAL SOCCER &amp; CLUB MANAGER</div>
+              <h1 class="hub-title">STRIKER DOME <span class="accent-gold">3D</span></h1>
             </div>
           </div>
-          <div class="setting-group">
-            <span class="setting-label">FORMATION</span>
-            <div class="pill-row" id="title-form-pills">
-              <button class="choice-pill active" data-form="balanced" type="button">1-2-1 BALANCED</button>
-              <button class="choice-pill" data-form="attacking" type="button">1-1-3 ATTACK</button>
-              <button class="choice-pill" data-form="counter" type="button">2-1-2 COUNTER</button>
+          <div class="hub-status-pills">
+            <div class="hub-stat-box">
+              <span class="budget-caption">BUDGET</span>
+              <span id="menu-budget-val" class="budget-amount">$12.0M</span>
             </div>
+            <div class="hub-stat-box">
+              <span class="budget-caption">TROPHIES</span>
+              <span id="menu-trophies-val" class="trophy-amount">0 CUP • 0 LG</span>
+            </div>
+            <button id="btn-sound" class="secondary-btn compact-btn" type="button">AUDIO: ON</button>
           </div>
         </div>
-        <div class="modal-actions">
-          <button id="btn-kickoff" class="primary-btn" type="button">KICK OFF MATCH</button>
-          <button id="btn-title-market" class="secondary-btn" type="button">TRANSFER &amp; AUCTION</button>
-          <button id="btn-sound" class="secondary-btn" type="button">AUDIO: ON</button>
-        </div>
+
+        <nav class="hub-nav">
+          <button class="hub-tab active" data-hub="matchday" type="button">MATCHDAY</button>
+          <button class="hub-tab" data-hub="squad" type="button">SQUAD &amp; TACTICS</button>
+          <button class="hub-tab" data-hub="competitions" type="button">CUP &amp; LEAGUE</button>
+          <button class="hub-tab" data-hub="market" type="button">TRANSFERS &amp; AUCTION</button>
+        </nav>
+
+        <!-- TAB 1: MATCHDAY -->
+        <section id="hub-pane-matchday" class="hub-pane">
+          <div class="matchday-grid">
+            <div class="panel-box">
+              <div class="section-heading">1. SELECT COMPETITION MODE</div>
+              <div class="mode-cards" id="mode-cards">
+                <button class="mode-card active" data-mode="quick" type="button">
+                  <strong>QUICK MATCH</strong>
+                  <span>Pick any rival club for an instant 3D clash</span>
+                </button>
+                <button class="mode-card" data-mode="cup" type="button">
+                  <strong>STRIKER CUP</strong>
+                  <span>3-Round Knockout: QF → SF → Grand Final</span>
+                </button>
+                <button class="mode-card" data-mode="league" type="button">
+                  <strong>PREMIER LEAGUE</strong>
+                  <span>5-Club Season Table &amp; Championship Race</span>
+                </button>
+              </div>
+
+              <div id="opponent-picker-wrap" class="sub-section">
+                <div class="section-heading">2. SELECT OPPONENT CLUB</div>
+                <div class="pill-row left-align" id="opponent-pills">
+                  <button class="choice-pill active" data-opp="aurora" type="button">AURORA UTD (84)</button>
+                  <button class="choice-pill" data-opp="valkyrie" type="button">VALKYRIE SC (86)</button>
+                  <button class="choice-pill" data-opp="titan" type="button">TITAN FC (88)</button>
+                  <button class="choice-pill" data-opp="apex" type="button">APEX ATHLETIC (90)</button>
+                </div>
+              </div>
+
+              <div class="sub-section">
+                <div class="section-heading">3. MATCH DIFFICULTY LEVEL</div>
+                <div class="pill-row left-align" id="title-diff-pills">
+                  <button class="choice-pill" data-diff="rookie" type="button">EASY (ROOKIE)</button>
+                  <button class="choice-pill active" data-diff="pro" type="button">NORMAL (PRO)</button>
+                  <button class="choice-pill" data-diff="legend" type="button">HARD (LEGEND)</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-box fixture-card">
+              <div id="fixture-mode-label" class="modal-kicker">EXHIBITION QUICK MATCH</div>
+              <div class="matchup-preview compact-matchup">
+                <div class="club-preview">
+                  <img class="preview-portrait" src="./assets/solaris-captain.png" alt="Solaris FC" />
+                  <div class="club-name home-text">SOLARIS FC</div>
+                  <div id="fixture-home-tactic" class="club-sub">1-2-1 BALANCED • PRO</div>
+                </div>
+                <div class="vs-pill">VS</div>
+                <div class="club-preview">
+                  <img class="preview-portrait" src="./assets/aurora-captain.png" alt="Opponent" />
+                  <div id="fixture-opp-name" class="club-name away-text">AURORA UTD</div>
+                  <div id="fixture-opp-rating" class="club-sub">OVR 84 • AI CLUB</div>
+                </div>
+              </div>
+              <p class="fixture-tip">
+                Hold <strong>RMB / K</strong> for a curved 3D rising shot arc, press <strong>LMB / J</strong> to pass, <strong>E</strong> to press, and <strong>F</strong> for a skill feint.
+              </p>
+              <button id="btn-kickoff" class="primary-btn wide-btn" type="button">KICK OFF MATCH</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: SQUAD & MANUAL TACTICS -->
+        <section id="hub-pane-squad" class="hub-pane hidden">
+          <div class="squad-grid">
+            <div class="panel-box">
+              <div class="section-row">
+                <div class="section-heading">STARTING VI (CLICK TO SELECT FOR SWAP)</div>
+                <button id="btn-team-talk" class="mini-hud-btn" type="button">TEAM TALK (+MORALE)</button>
+              </div>
+              <div id="starter-list" class="roster-list"></div>
+              <div class="section-heading sub-gap">RESERVE BENCH (CLICK TO SWAP IN)</div>
+              <div id="bench-list" class="roster-list bench-compact"></div>
+            </div>
+
+            <div class="panel-box">
+              <div class="section-heading">MANUAL TACTICS BOARD</div>
+              <div class="tactic-block">
+                <span class="setting-label">FORMATION SHAPE</span>
+                <div class="pill-row left-align" id="title-form-pills">
+                  <button class="choice-pill active" data-form="balanced" type="button">1-2-1 BALANCED</button>
+                  <button class="choice-pill" data-form="attacking" type="button">1-1-3 ATTACK</button>
+                  <button class="choice-pill" data-form="counter" type="button">2-1-2 COUNTER</button>
+                </div>
+              </div>
+              <div class="tactic-block">
+                <span class="setting-label">PRESSING INTENSITY</span>
+                <div class="pill-row left-align">
+                  <button class="choice-pill" data-tactic-cat="pressing" data-tactic-val="low" type="button">LOW BLOCK</button>
+                  <button class="choice-pill active" data-tactic-cat="pressing" data-tactic-val="balanced" type="button">BALANCED</button>
+                  <button class="choice-pill" data-tactic-cat="pressing" data-tactic-val="high" type="button">HIGH PRESS</button>
+                </div>
+              </div>
+              <div class="tactic-block">
+                <span class="setting-label">PASSING STYLE</span>
+                <div class="pill-row left-align">
+                  <button class="choice-pill" data-tactic-cat="passing" data-tactic-val="short" type="button">SHORT PASS</button>
+                  <button class="choice-pill active" data-tactic-cat="passing" data-tactic-val="mixed" type="button">MIXED</button>
+                  <button class="choice-pill" data-tactic-cat="passing" data-tactic-val="direct" type="button">DIRECT</button>
+                </div>
+              </div>
+              <div class="tactic-block">
+                <span class="setting-label">TEAM MENTALITY</span>
+                <div class="pill-row left-align">
+                  <button class="choice-pill" data-tactic-cat="mentality" data-tactic-val="defensive" type="button">DEFENSIVE</button>
+                  <button class="choice-pill active" data-tactic-cat="mentality" data-tactic-val="balanced" type="button">BALANCED</button>
+                  <button class="choice-pill" data-tactic-cat="mentality" data-tactic-val="attacking" type="button">ALL-OUT ATTACK</button>
+                </div>
+              </div>
+              <div id="swap-status-note" class="market-log">Select a Starter, then click any Bench player to swap them live into the 3D lineup.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: CUP & LEAGUE -->
+        <section id="hub-pane-competitions" class="hub-pane hidden">
+          <div class="comp-grid">
+            <div class="panel-box">
+              <div class="section-heading">STRIKER CUP KNOCKOUT BRACKET</div>
+              <div id="cup-bracket-list" class="bracket-list"></div>
+              <div class="sub-section">
+                <span class="setting-label">CUP MATCH DIFFICULTY</span>
+                <div class="pill-row left-align">
+                  <button class="choice-pill" data-diff="rookie" type="button">EASY</button>
+                  <button class="choice-pill active" data-diff="pro" type="button">PRO</button>
+                  <button class="choice-pill" data-diff="legend" type="button">LEGEND</button>
+                </div>
+              </div>
+              <button id="btn-play-cup" class="primary-btn wide-btn" type="button">PLAY NEXT CUP MATCH</button>
+            </div>
+
+            <div class="panel-box">
+              <div class="section-heading">PREMIER LEAGUE STANDINGS</div>
+              <table class="league-table">
+                <thead>
+                  <tr><th>#</th><th>CLUB</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>PTS</th></tr>
+                </thead>
+                <tbody id="league-table-body"></tbody>
+              </table>
+              <button id="btn-play-league" class="secondary-btn wide-btn" type="button">PLAY NEXT LEAGUE MATCH</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: TRANSFERS & AUCTION -->
+        <section id="hub-pane-market" class="hub-pane hidden">
+          <div class="market-tabs">
+            <button id="hub-tab-transfers" class="tab-btn active" type="button">TRANSFER MARKET (BUY NOW)</button>
+            <button id="hub-tab-auction" class="tab-btn" type="button">LIVE ICON AUCTION</button>
+          </div>
+          <div id="hub-pane-transfers" class="market-pane">
+            <div id="hub-transfer-list" class="transfer-grid"></div>
+          </div>
+          <div id="hub-pane-auction" class="market-pane hidden">
+            <div class="auction-stage">
+              <div class="auction-top">
+                <div>
+                  <span id="hub-auc-ovr" class="ovr-badge">95 OVR</span>
+                  <span id="hub-auc-role" class="role-chip">ST • #77</span>
+                </div>
+                <div id="hub-auc-timer" class="auc-timer">20.0s</div>
+              </div>
+              <div id="hub-auc-name" class="auc-name">R. VALENCIA</div>
+              <div id="hub-auc-trait" class="auc-trait">Golden Icon Finisher</div>
+              <div id="hub-auc-stats" class="auc-stats">PACE 97 • SHOT 98 • PASS 91</div>
+              <div class="auc-bid-bar">
+                <div>
+                  <div class="bid-label">CURRENT HIGHEST BID</div>
+                  <div id="hub-auc-bid" class="bid-price">$7.5M</div>
+                </div>
+                <div class="bidder-box">
+                  <div class="bid-label">LEADING CLUB</div>
+                  <div id="hub-auc-bidder" class="bidder-name">OPEN LOT</div>
+                </div>
+              </div>
+              <div class="modal-actions">
+                <button id="hub-btn-bid-half" class="primary-btn" type="button">BID +$0.5M</button>
+                <button id="hub-btn-bid-one" class="secondary-btn" type="button">BID +$1.0M</button>
+                <button id="hub-btn-next-lot" class="secondary-btn" type="button">NEXT LOT</button>
+              </div>
+            </div>
+          </div>
+          <div id="hub-market-log" class="market-log">Club transfer budget ready.</div>
+        </section>
       </div>
     </div>
 
     <!-- Full-Time Match Summary Overlay -->
     <div id="fulltime-overlay" class="modal-backdrop hidden">
       <div class="modal-card fulltime-card">
-        <div class="modal-kicker">FULL TIME • MATCH COMPLETE</div>
+        <div id="ft-mode-kicker" class="modal-kicker">FULL TIME • MATCH COMPLETE</div>
         <h2 id="ft-headline" class="ft-headline">SOLARIS FC VICTORY</h2>
         <div class="ft-scoreline">
           <div class="ft-team">
@@ -162,8 +329,8 @@
           </div>
           <div id="ft-score" class="ft-score-big">2 : 1</div>
           <div class="ft-team">
-            <span class="away-text">AURORA UTD</span>
-            <img class="ft-avatar" src="./assets/aurora-captain.png" alt="Aurora United" />
+            <span id="ft-away-name" class="away-text">AURORA UTD</span>
+            <img class="ft-avatar" src="./assets/aurora-captain.png" alt="Opponent" />
           </div>
         </div>
         <div class="stats-grid" id="ft-stats-grid">
@@ -175,90 +342,29 @@
         <div class="motm-strip" id="ft-motm">MAN OF THE MATCH: K. VARGAS (#10 SOLARIS FC)</div>
         <div class="reward-strip" id="ft-reward">+$3.5M VICTORY TRANSFER BONUS EARNED</div>
         <div class="modal-actions">
-          <button id="btn-rematch" class="primary-btn" type="button">PLAY REMATCH</button>
-          <button id="btn-ft-market" class="secondary-btn" type="button">TRANSFER &amp; AUCTION</button>
+          <button id="btn-rematch" class="primary-btn" type="button">PLAY NEXT / REMATCH</button>
+          <button id="btn-ft-menu" class="secondary-btn" type="button">MAIN MENU HUB</button>
         </div>
       </div>
     </div>
 
-    <!-- Transfer Market & Live Player Auction Modal -->
-    <div id="market-overlay" class="modal-backdrop hidden">
-      <div class="modal-card market-card">
-        <div class="market-header">
-          <div>
-            <div class="modal-kicker">SOLARIS FC CLUB FRONT OFFICE</div>
-            <h2 class="market-title">TRANSFER MARKET &amp; LIVE AUCTION</h2>
-          </div>
-          <div class="market-budget-box">
-            <span class="budget-caption">CLUB BUDGET</span>
-            <span id="market-budget-val" class="budget-amount">$12.0M</span>
-          </div>
-        </div>
-
-        <div class="market-tabs">
-          <button id="tab-transfers" class="tab-btn active" type="button">TRANSFER MARKET</button>
-          <button id="tab-auction" class="tab-btn" type="button">LIVE ICON AUCTION</button>
-        </div>
-
-        <div id="pane-transfers" class="market-pane">
-          <div id="transfer-list" class="transfer-grid"></div>
-        </div>
-
-        <div id="pane-auction" class="market-pane hidden">
-          <div class="auction-stage">
-            <div class="auction-top">
-              <div>
-                <span id="auc-ovr" class="ovr-badge">95 OVR</span>
-                <span id="auc-role" class="role-chip">ST • #77</span>
-              </div>
-              <div id="auc-timer" class="auc-timer">20.0s</div>
-            </div>
-            <div id="auc-name" class="auc-name">R. VALENCIA</div>
-            <div id="auc-trait" class="auc-trait">Golden Icon Finisher</div>
-            <div id="auc-stats" class="auc-stats">PACE 97 • SHOT 98 • PASS 91</div>
-            <div class="auc-bid-bar">
-              <div>
-                <div class="bid-label">CURRENT HIGHEST BID</div>
-                <div id="auc-bid" class="bid-price">$7.5M</div>
-              </div>
-              <div class="bidder-box">
-                <div class="bid-label">LEADING CLUB</div>
-                <div id="auc-bidder" class="bidder-name">OPEN LOT</div>
-              </div>
-            </div>
-            <div class="modal-actions">
-              <button id="btn-bid-half" class="primary-btn" type="button">BID +$0.5M</button>
-              <button id="btn-bid-one" class="secondary-btn" type="button">BID +$1.0M</button>
-              <button id="btn-next-lot" class="secondary-btn" type="button">NEXT LOT</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="market-log" class="market-log">Club transfer budget ready.</div>
-
-        <div class="modal-actions">
-          <button id="btn-close-market" class="secondary-btn" type="button">BACK TO PITCH</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- In-Match Level & Formation Settings Modal -->
+    <!-- In-Match Quick Tactics & Level Pause Modal -->
     <div id="settings-overlay" class="modal-backdrop hidden">
       <div class="modal-card settings-card">
-        <div class="modal-kicker">MATCH SETTINGS</div>
-        <h2 class="ft-headline">DIFFICULTY &amp; TACTICS</h2>
+        <div class="modal-kicker">IN-MATCH TACTICS &amp; DIFFICULTY</div>
+        <h2 class="ft-headline">ADJUST LEVEL &amp; STYLE</h2>
         <div class="settings-strip">
           <div class="setting-group">
-            <span class="setting-label">AI DIFFICULTY LEVEL</span>
-            <div class="pill-row" id="modal-diff-pills">
-              <button class="choice-pill" data-diff="rookie" type="button">ROOKIE (EASY GOAL)</button>
-              <button class="choice-pill active" data-diff="pro" type="button">PRO</button>
-              <button class="choice-pill" data-diff="legend" type="button">LEGEND</button>
+            <span class="setting-label">MATCH DIFFICULTY</span>
+            <div class="pill-row">
+              <button class="choice-pill" data-diff="rookie" type="button">EASY (ROOKIE)</button>
+              <button class="choice-pill active" data-diff="pro" type="button">NORMAL (PRO)</button>
+              <button class="choice-pill" data-diff="legend" type="button">HARD (LEGEND)</button>
             </div>
           </div>
           <div class="setting-group">
-            <span class="setting-label">TEAM FORMATION</span>
-            <div class="pill-row" id="modal-form-pills">
+            <span class="setting-label">FORMATION</span>
+            <div class="pill-row">
               <button class="choice-pill active" data-form="balanced" type="button">1-2-1 BALANCED</button>
               <button class="choice-pill" data-form="attacking" type="button">1-1-3 ATTACK</button>
               <button class="choice-pill" data-form="counter" type="button">2-1-2 COUNTER</button>

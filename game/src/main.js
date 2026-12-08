@@ -8,6 +8,7 @@ import { createInputController } from './input.js';
 import { createMatchEngine } from './match.js';
 import { createHudController } from './hud.js';
 import { createTransferMarket } from './market.js';
+import { createCompetitionManager } from './competitions.js';
 
 async function loadShaderText(path) {
   const res = await fetch(path);
@@ -32,7 +33,6 @@ async function bootstrapStrikerDome() {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2('#0c1e34', 0.0046);
 
-  // Stadium floodlights & atmospheric fill lighting
   const hemiLight = new THREE.HemisphereLight('#c4e0ff', '#163d24', 0.92);
   scene.add(hemiLight);
 
@@ -63,97 +63,189 @@ async function bootstrapStrikerDome() {
   const cameraRig = createBroadcastCamera(window.innerWidth / window.innerHeight);
   const audio = createMatchAudio();
   const inputController = createInputController(canvas, cameraRig.camera);
+  const competitions = createCompetitionManager();
+
   let match = null;
   const market = createTransferMarket((signedSpec) => {
     match?.applySignedPlayer(signedSpec);
+    refreshAllMenuPanels();
     audio.playWhistle(false);
   });
-  match = createMatchEngine(scene, stadium, ball, audio, cameraRig, market);
+  match = createMatchEngine(scene, stadium, ball, audio, cameraRig, market, competitions);
   const hud = createHudController();
 
-  const marketOverlay = document.getElementById('market-overlay');
   const settingsOverlay = document.getElementById('settings-overlay');
-  let marketOpen = false;
+  const swapNote = document.getElementById('swap-status-note');
   let settingsOpen = false;
+  let activeHubTab = 'matchday';
+  let selectedStarterId = 'h-fw';
 
-  function syncChoicePills() {
+  function syncPills() {
     document.querySelectorAll('[data-diff]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.diff === match.state.difficultyId);
     });
     document.querySelectorAll('[data-form]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.form === match.state.formationId);
     });
+    document.querySelectorAll('[data-tactic-cat]').forEach((btn) => {
+      const cat = btn.dataset.tacticCat;
+      btn.classList.toggle('active', match.state.tactics[cat] === btn.dataset.tacticVal);
+    });
+    document.querySelectorAll('[data-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === competitions.state.mode);
+    });
+    document.querySelectorAll('[data-opp]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.opp === competitions.state.selectedOpponentId);
+    });
+    const oppWrap = document.getElementById('opponent-picker-wrap');
+    if (oppWrap) oppWrap.classList.toggle('hidden', competitions.state.mode !== 'quick');
   }
 
-  function refreshTransfers() {
+  function refreshAllMenuPanels() {
+    syncPills();
+    hud.renderSquadPanel(
+      match.players,
+      match.bench,
+      selectedStarterId,
+      (starterId) => {
+        selectedStarterId = starterId;
+        const p = match.players.find((pl) => pl.id === starterId);
+        if (swapNote && p) swapNote.textContent = `Selected #${p.number} ${p.name} (${p.role}). Click any Bench player below to swap.`;
+        refreshAllMenuPanels();
+      },
+      (benchIdx) => {
+        const sub = match.bench[benchIdx];
+        if (match.swapStarterWithBench(selectedStarterId, benchIdx) && swapNote && sub) {
+          swapNote.textContent = `Swapped #${sub.number} ${sub.name} into the starting 3D lineup!`;
+          refreshAllMenuPanels();
+        }
+      },
+    );
+    hud.renderCompetitionsPanel(competitions);
     hud.renderTransferList(market.state, (id) => {
       market.buyTransferPlayer(id);
-      refreshTransfers();
+      refreshAllMenuPanels();
     });
   }
 
-  function setMarketOpen(open) {
-    marketOpen = open;
-    marketOverlay?.classList.toggle('hidden', !open);
-    if (open) refreshTransfers();
+  function switchHubTab(tabId) {
+    activeHubTab = tabId;
+    document.querySelectorAll('.hub-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.hub === tabId);
+    });
+    ['matchday', 'squad', 'competitions', 'market'].forEach((id) => {
+      document.getElementById(`hub-pane-${id}`)?.classList.toggle('hidden', id !== tabId);
+    });
+    refreshAllMenuPanels();
   }
 
-  function setSettingsOpen(open) {
-    settingsOpen = open;
-    settingsOverlay?.classList.toggle('hidden', !open);
-    if (open) syncChoicePills();
-  }
+  document.querySelectorAll('.hub-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchHubTab(btn.dataset.hub));
+  });
+
+  document.querySelectorAll('[data-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      competitions.setMode(btn.dataset.mode);
+      refreshAllMenuPanels();
+    });
+  });
+
+  document.querySelectorAll('[data-opp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      competitions.setOpponent(btn.dataset.opp);
+      refreshAllMenuPanels();
+    });
+  });
 
   document.querySelectorAll('[data-diff]').forEach((btn) => {
     btn.addEventListener('click', () => {
       match.setDifficulty(btn.dataset.diff);
-      syncChoicePills();
+      syncPills();
     });
   });
+
   document.querySelectorAll('[data-form]').forEach((btn) => {
     btn.addEventListener('click', () => {
       match.setFormation(btn.dataset.form);
-      syncChoicePills();
+      syncPills();
     });
   });
 
-  // Wire UI buttons
+  document.querySelectorAll('[data-tactic-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      match.setTacticOption(btn.dataset.tacticCat, btn.dataset.tacticVal);
+      syncPills();
+    });
+  });
+
+  document.getElementById('btn-team-talk')?.addEventListener('click', () => {
+    match.runTeamTalkRecovery();
+    if (swapNote) swapNote.textContent = 'Team Talk delivered! Squad Morale (+10%) & Stamina recovered.';
+    refreshAllMenuPanels();
+  });
+
   document.getElementById('btn-kickoff')?.addEventListener('click', () => {
-    setMarketOpen(false);
-    setSettingsOpen(false);
+    settingsOpen = false;
+    settingsOverlay?.classList.add('hidden');
     match.startNewMatch();
   });
+
+  document.getElementById('btn-play-cup')?.addEventListener('click', () => {
+    competitions.setMode('cup');
+    match.startNewMatch();
+  });
+
+  document.getElementById('btn-play-league')?.addEventListener('click', () => {
+    competitions.setMode('league');
+    match.startNewMatch();
+  });
+
   document.getElementById('btn-rematch')?.addEventListener('click', () => {
-    setMarketOpen(false);
     match.startNewMatch();
   });
-  document.getElementById('btn-open-market')?.addEventListener('click', () => setMarketOpen(true));
-  document.getElementById('btn-title-market')?.addEventListener('click', () => setMarketOpen(true));
-  document.getElementById('btn-ft-market')?.addEventListener('click', () => setMarketOpen(true));
-  document.getElementById('btn-close-market')?.addEventListener('click', () => setMarketOpen(false));
-  document.getElementById('btn-open-settings')?.addEventListener('click', () => setSettingsOpen(true));
-  document.getElementById('btn-close-settings')?.addEventListener('click', () => setSettingsOpen(false));
 
-  const tabTransfers = document.getElementById('tab-transfers');
-  const tabAuction = document.getElementById('tab-auction');
-  const paneTransfers = document.getElementById('pane-transfers');
-  const paneAuction = document.getElementById('pane-auction');
-  tabTransfers?.addEventListener('click', () => {
-    tabTransfers.classList.add('active');
-    tabAuction?.classList.remove('active');
-    paneTransfers?.classList.remove('hidden');
-    paneAuction?.classList.add('hidden');
+  function openMenuTab(tabId) {
+    settingsOpen = false;
+    settingsOverlay?.classList.add('hidden');
+    match.returnToMainMenu();
+    switchHubTab(tabId);
+  }
+
+  document.getElementById('btn-ft-menu')?.addEventListener('click', () => openMenuTab('matchday'));
+  document.getElementById('btn-back-menu')?.addEventListener('click', () => openMenuTab('matchday'));
+  document.getElementById('btn-open-market')?.addEventListener('click', () => openMenuTab('market'));
+
+  document.getElementById('btn-open-settings')?.addEventListener('click', () => {
+    settingsOpen = true;
+    settingsOverlay?.classList.remove('hidden');
+    syncPills();
   });
-  tabAuction?.addEventListener('click', () => {
-    tabAuction.classList.add('active');
-    tabTransfers?.classList.remove('active');
-    paneAuction?.classList.remove('hidden');
-    paneTransfers?.classList.add('hidden');
+  document.getElementById('btn-close-settings')?.addEventListener('click', () => {
+    settingsOpen = false;
+    settingsOverlay?.classList.add('hidden');
   });
 
-  document.getElementById('btn-bid-half')?.addEventListener('click', () => market.placeAuctionBid(0.5));
-  document.getElementById('btn-bid-one')?.addEventListener('click', () => market.placeAuctionBid(1.0));
-  document.getElementById('btn-next-lot')?.addEventListener('click', () => market.nextAuctionLot());
+  // Hub Market sub-tabs
+  const hubTabTr = document.getElementById('hub-tab-transfers');
+  const hubTabAuc = document.getElementById('hub-tab-auction');
+  const hubPaneTr = document.getElementById('hub-pane-transfers');
+  const hubPaneAuc = document.getElementById('hub-pane-auction');
+  hubTabTr?.addEventListener('click', () => {
+    hubTabTr.classList.add('active');
+    hubTabAuc?.classList.remove('active');
+    hubPaneTr?.classList.remove('hidden');
+    hubPaneAuc?.classList.add('hidden');
+  });
+  hubTabAuc?.addEventListener('click', () => {
+    hubTabAuc.classList.add('active');
+    hubTabTr?.classList.remove('active');
+    hubPaneAuc?.classList.remove('hidden');
+    hubPaneTr?.classList.add('hidden');
+  });
+
+  document.getElementById('hub-btn-bid-half')?.addEventListener('click', () => market.placeAuctionBid(0.5));
+  document.getElementById('hub-btn-bid-one')?.addEventListener('click', () => market.placeAuctionBid(1.0));
+  document.getElementById('hub-btn-next-lot')?.addEventListener('click', () => market.nextAuctionLot());
 
   const soundBtn = document.getElementById('btn-sound');
   soundBtn?.addEventListener('click', () => {
@@ -169,18 +261,20 @@ async function bootstrapStrikerDome() {
     renderer.setSize(w, h);
   });
 
-  // Expose clean debug / playtest handle for live verification
+  refreshAllMenuPanels();
+
   window.__STRIKER_DOME__ = {
     match,
     market,
+    competitions,
     ball,
     stadium,
     cameraRig,
     hud,
     renderer,
     scene,
-    setMarketOpen,
-    setSettingsOpen,
+    switchHubTab,
+    openMenuTab,
   };
 
   let lastTime = performance.now();
@@ -194,12 +288,12 @@ async function bootstrapStrikerDome() {
     accumulator += dt;
 
     let latestInput = null;
-    const pausedByModal = marketOpen || settingsOpen;
+    const auctionLive = match.state.phase === 'TITLE' && activeHubTab === 'market';
     while (accumulator >= PHYSICS.fixedDt) {
       latestInput = inputController.sample(PHYSICS.fixedDt);
       elapsed += PHYSICS.fixedDt;
-      market.stepAuction(PHYSICS.fixedDt, marketOpen);
-      if (!pausedByModal) {
+      market.stepAuction(PHYSICS.fixedDt, auctionLive);
+      if (!settingsOpen) {
         match.step(PHYSICS.fixedDt, latestInput);
         stadium.updateStadium(PHYSICS.fixedDt, elapsed);
         cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball);
@@ -207,7 +301,7 @@ async function bootstrapStrikerDome() {
       accumulator -= PHYSICS.fixedDt;
     }
 
-    hud.updateHud(match.state, match.players, ball, latestInput, market.state);
+    hud.updateHud(match.state, match.players, ball, latestInput, market.state, competitions);
     renderer.render(scene, cameraRig.camera);
   }
 

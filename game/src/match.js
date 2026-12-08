@@ -1,9 +1,9 @@
-import { DIFFICULTIES, FORMATIONS, MATCH, PHYSICS, PITCH, TEAMS } from './config.js';
-import { animatePlayerRig, applyPlayerUpgrade, createPlayerRig } from './players.js';
+import { DIFFICULTIES, FORMATIONS, INITIAL_BENCH, MATCH, OPPONENT_CLUBS, PHYSICS, PITCH, TACTIC_OPTIONS, TEAMS } from './config.js';
+import { animatePlayerRig, applyClubKitColors, applyPlayerUpgrade, createPlayerRig } from './players.js';
 import { kickBall, resetBallToCenter, stepBallPhysics } from './ball.js';
 import { clampToPitch, findBestPassTarget, movePlayerToward, updateTeamTactics } from './tactics.js';
 
-export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market = null) {
+export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market = null, competitions = null) {
   const players = [];
   for (const teamId of ['home', 'away']) {
     for (const spec of TEAMS[teamId].roster) {
@@ -13,19 +13,30 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     }
   }
 
+  const bench = INITIAL_BENCH.map((p) => ({ ...p }));
+
   const state = {
     phase: 'TITLE',
     difficultyId: 'pro',
     formationId: 'balanced',
+    tactics: {
+      pressing: 'balanced',
+      passing: 'mixed',
+      mentality: 'balanced',
+    },
+    opponentClub: OPPONENT_CLUBS[0],
+    fixtureLabel: 'EXHIBITION QUICK MATCH',
     half: 1,
     clockSeconds: 0,
     phaseTimer: 0,
+    slowMoTimer: 0,
     score: { home: 0, away: 0 },
     controlledId: 'h-fw',
     lastGoalTeam: null,
     lastGoalSide: null,
     lastGoalScorer: '',
     lastRewardText: '',
+    lastCompetitionNote: '',
     banner: { visible: false, kicker: '', title: '', sub: '', away: false },
     stats: {
       possessionTicks: { home: 1, away: 1 },
@@ -36,6 +47,70 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     },
     stealCooldown: 0,
   };
+
+  function getManualTacticsConfig() {
+    const pr = TACTIC_OPTIONS.pressing.find((o) => o.id === state.tactics.pressing) ?? TACTIC_OPTIONS.pressing[1];
+    const pa = TACTIC_OPTIONS.passing.find((o) => o.id === state.tactics.passing) ?? TACTIC_OPTIONS.passing[1];
+    const me = TACTIC_OPTIONS.mentality.find((o) => o.id === state.tactics.mentality) ?? TACTIC_OPTIONS.mentality[1];
+    return { ...pr, ...pa, ...me };
+  }
+
+  function setTacticOption(category, id) {
+    if (category in state.tactics) state.tactics[category] = id;
+  }
+
+  function setOpponentClub(club) {
+    if (!club) return;
+    state.opponentClub = club;
+    for (const p of players) {
+      if (p.teamId === 'away') {
+        applyClubKitColors(p, club);
+      }
+    }
+  }
+
+  function swapStarterWithBench(starterId, benchIndex) {
+    const starter = players.find((p) => p.id === starterId && p.teamId === 'home');
+    const sub = bench[benchIndex];
+    if (!starter || !sub) return false;
+
+    const outgoing = {
+      id: `bench-${starter.number}-${starter.name}`,
+      number: starter.number,
+      name: starter.name,
+      role: starter.role,
+      ovr: starter.ovr,
+      pace: starter.pace,
+      shot: starter.shot,
+      pass: starter.pass,
+      morale: Math.round(starter.morale),
+      stamina: Math.round(starter.stamina),
+      skin: '#d89b72',
+      hair: '#1a1715',
+    };
+    applyPlayerUpgrade(starter, sub);
+    bench[benchIndex] = outgoing;
+    return true;
+  }
+
+  function runTeamTalkRecovery() {
+    for (const p of players) {
+      if (p.teamId === 'home') {
+        p.morale = Math.min(100, p.morale + 10);
+        p.stamina = Math.min(100, p.stamina + 20);
+      }
+    }
+    for (const b of bench) {
+      b.morale = Math.min(100, b.morale + 10);
+      b.stamina = 100;
+    }
+  }
+
+  function returnToMainMenu() {
+    state.phase = 'TITLE';
+    state.banner.visible = false;
+    placePlayersForKickoff('home');
+  }
 
   function getDifficulty() {
     return DIFFICULTIES[state.difficultyId] ?? DIFFICULTIES.pro;
@@ -62,6 +137,22 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
   function applySignedPlayer(spec) {
     const target = players.find((p) => p.id === spec.slotId);
     if (target) {
+      // Move replaced starter to the reserve bench so the manager can swap anytime!
+      bench.unshift({
+        id: `bench-${target.number}-${target.name}`,
+        number: target.number,
+        name: target.name,
+        role: target.role,
+        ovr: target.ovr,
+        pace: target.pace,
+        shot: target.shot,
+        pass: target.pass,
+        morale: Math.round(target.morale),
+        stamina: Math.round(target.stamina),
+        skin: '#d89b72',
+        hair: '#1a1715',
+      });
+      if (bench.length > 5) bench.pop();
       applyPlayerUpgrade(target, spec);
     }
   }
@@ -89,10 +180,17 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
   }
 
   function startNewMatch() {
+    if (competitions) {
+      const fixture = competitions.getActiveFixture();
+      state.fixtureLabel = fixture.label;
+      setOpponentClub(fixture.opponent);
+    }
     state.score.home = 0;
     state.score.away = 0;
     state.half = 1;
     state.clockSeconds = 0;
+    state.slowMoTimer = 0;
+    state.lastCompetitionNote = '';
     state.stats = {
       possessionTicks: { home: 1, away: 1 },
       shots: { home: 0, away: 0 },
@@ -104,9 +202,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     state.phaseTimer = MATCH.kickoffFreezeSeconds;
     state.banner = {
       visible: true,
-      kicker: 'STRIKER DOME LIVE',
+      kicker: state.fixtureLabel,
       title: 'KICK OFF',
-      sub: 'SOLARIS FC vs AURORA UTD',
+      sub: `SOLARIS FC vs ${state.opponentClub.name} • ${getDifficulty().label}`,
       away: false,
     };
     placePlayersForKickoff('home');
@@ -171,7 +269,8 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     const p = Math.max(0.24, Math.min(1, power01));
     const dx = targetX - shooter.x;
     const dz = targetZ - shooter.z;
-    const shotStatBoost = 0.92 + ((shooter.shot ?? 84) - 80) * 0.011;
+    const moraleBoost = 0.96 + ((shooter.morale ?? 88) - 80) * 0.004;
+    const shotStatBoost = (0.92 + ((shooter.shot ?? 84) - 80) * 0.011) * moraleBoost;
     const speed = (PHYSICS.shotMinSpeed + (PHYSICS.shotMaxSpeed - PHYSICS.shotMinSpeed) * p) * shotStatBoost;
     // Calibrated rising arc: soars cleanly into upper corner without sailing over the 3.8m crossbar
     const lift = PHYSICS.shotMinLift + (PHYSICS.shotMaxLift - PHYSICS.shotMinLift) * p;
@@ -192,8 +291,15 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     state.score[scoringTeam] += 1;
     state.phase = 'GOAL_CELEBRATION';
     state.phaseTimer = MATCH.goalCelebrationSeconds;
+    state.slowMoTimer = 0.65;
     state.lastGoalTeam = scoringTeam;
     state.lastGoalSide = goalSide;
+
+    for (const p of players) {
+      if (p.teamId === 'home') {
+        p.morale = Math.max(40, Math.min(100, p.morale + (scoringTeam === 'home' ? 4 : -3)));
+      }
+    }
 
     const scorer = players.find((p) => p.id === ball.lastTouchPlayerId && p.teamId === scoringTeam)
       ?? players.find((p) => p.teamId === scoringTeam && p.role === 'ST');
@@ -287,6 +393,18 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       executeRisingShot(controlled, aim.x, aim.z, input.shotReleasedPower);
     }
 
+    // Step-Over Skill Feint burst on F while in possession
+    if (input.feintPressed && hasBall && controlled.stamina > 14) {
+      controlled.stamina = Math.max(0, controlled.stamina - 14);
+      controlled.feintTimer = 0.35;
+      const fx = Math.hypot(input.moveX, input.moveZ) > 0.1 ? input.moveX : Math.sin(controlled.facing);
+      const fz = Math.hypot(input.moveX, input.moveZ) > 0.1 ? input.moveZ : Math.cos(controlled.facing);
+      controlled.vx = fx * PHYSICS.sprintSpeed * 1.38;
+      controlled.vz = fz * PHYSICS.sprintSpeed * 1.38;
+      state.stealCooldown = 0.42;
+      audio.playKick(0.28);
+    }
+
     // Press / Tackle lunge on E / L
     if (input.pressPressed && !hasBall && controlled.stamina > 12) {
       controlled.tackleTimer = 0.28;
@@ -313,8 +431,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     };
 
     const diff = getDifficulty();
-    updateTeamTactics(players, 'home', ball, controlled.id, input.pressingHeld, dt, diff, aiActions);
-    updateTeamTactics(players, 'away', ball, null, false, dt, diff, aiActions);
+    const manualTactics = getManualTacticsConfig();
+    updateTeamTactics(players, 'home', ball, controlled.id, input.pressingHeld, dt, diff, aiActions, manualTactics);
+    updateTeamTactics(players, 'away', ball, null, false, dt, diff, aiActions, null);
 
     // Ball pickup, dribble, & pressing interception resolution
     if (ball.ownerId) {
@@ -458,11 +577,20 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
           market?.earnReward(0.8, 'Match Appearance Bonus');
           state.lastRewardText = '+$0.8M MATCH BONUS EARNED';
         }
+        if (competitions) {
+          const res = competitions.recordMatchResult(state.score.home, state.score.away);
+          state.lastCompetitionNote = res.summary;
+          if (res.extraBonus > 0) {
+            market?.earnReward(res.extraBonus, res.summary);
+          }
+        }
         audio.playWhistle(true);
       }
     } else if (state.phase === 'GOAL_CELEBRATION') {
+      const simDt = state.slowMoTimer > 0 ? dt * 0.35 : dt;
+      if (state.slowMoTimer > 0) state.slowMoTimer = Math.max(0, state.slowMoTimer - dt);
       state.phaseTimer -= dt;
-      stepBallPhysics(ball, dt);
+      stepBallPhysics(ball, simDt);
       if (state.phaseTimer <= 0) {
         state.phase = 'KICKOFF';
         state.phaseTimer = MATCH.kickoffFreezeSeconds;
@@ -498,7 +626,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
   return {
     state,
     players,
+    bench,
     startNewMatch,
+    returnToMainMenu,
     step,
     executePass,
     executeRisingShot,
@@ -506,6 +636,10 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     placePlayersForKickoff,
     setDifficulty,
     setFormation,
+    setTacticOption,
+    setOpponentClub,
+    swapStarterWithBench,
+    runTeamTalkRecovery,
     applySignedPlayer,
   };
 }

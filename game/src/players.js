@@ -179,15 +179,17 @@ export function createPlayerRig(teamId, spec) {
     pace: spec.pace ?? 84,
     shot: spec.shot ?? 82,
     pass: spec.pass ?? 82,
+    morale: spec.morale ?? 88,
     anchor: { x: spec.anchor[0], z: spec.anchor[1] },
     x: spec.anchor[0],
     z: spec.anchor[1],
     vx: 0,
     vz: 0,
     facing: teamId === 'home' ? Math.PI / 2 : -Math.PI / 2,
-    stamina: 100,
+    stamina: spec.stamina ?? 100,
     kickTimer: 0,
     tackleTimer: 0,
+    feintTimer: 0,
     diveTimer: 0,
     diveDir: 0,
     gkReactTimer: 0,
@@ -209,12 +211,27 @@ export function applyPlayerUpgrade(player, spec) {
   player.pace = spec.pace;
   player.shot = spec.shot;
   player.pass = spec.pass;
+  player.morale = spec.morale ?? player.morale;
+  player.stamina = spec.stamina ?? 100;
 
   const newTex = createJerseyTexture(
     isGK ? team.gkHex : team.primaryHex,
     team.secondaryHex,
     team.accentHex,
     spec.number,
+  );
+  player.parts.jerseyMat.map?.dispose?.();
+  player.parts.jerseyMat.map = newTex;
+  player.parts.jerseyMat.needsUpdate = true;
+}
+
+export function applyClubKitColors(player, club) {
+  const isGK = player.role === 'GK';
+  const newTex = createJerseyTexture(
+    isGK ? club.gkHex : club.primaryHex,
+    club.secondaryHex,
+    club.accentHex,
+    player.number,
   );
   player.parts.jerseyMat.map?.dispose?.();
   player.parts.jerseyMat.map = newTex;

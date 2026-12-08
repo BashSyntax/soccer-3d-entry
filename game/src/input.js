@@ -10,6 +10,7 @@ export function createInputController(canvas, camera) {
   let passQueued = false;
   let pressQueued = false;
   let switchQueued = false;
+  let feintQueued = false;
   let shotCharging = false;
   let shotCharge = 0;
   let shotReleasedPower = 0;
@@ -28,6 +29,9 @@ export function createInputController(canvas, camera) {
     }
     if (code === 'KeyQ') {
       switchQueued = true;
+    }
+    if (code === 'KeyF') {
+      feintQueued = true;
     }
   });
 
@@ -93,6 +97,7 @@ export function createInputController(canvas, camera) {
       passPressed: passQueued,
       pressPressed: pressQueued,
       switchPressed: switchQueued,
+      feintPressed: feintQueued,
       shotCharging,
       shotCharge,
       shotReleasedPower,
@@ -102,6 +107,7 @@ export function createInputController(canvas, camera) {
     passQueued = false;
     pressQueued = false;
     switchQueued = false;
+    feintQueued = false;
     shotReleasedPower = 0;
     return out;
   }

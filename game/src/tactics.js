@@ -114,13 +114,17 @@ export function updateGoalkeeperAI(gk, ball, dt, difficulty, onSave) {
   }
 }
 
-export function updateTeamTactics(players, teamId, ball, controlledId, pressingActive, dt, difficulty, actions) {
+export function updateTeamTactics(players, teamId, ball, controlledId, pressingActive, dt, difficulty, actions, manualTactics = null) {
   const team = TEAMS[teamId];
   const teammates = players.filter((p) => p.teamId === teamId);
   const opponents = players.filter((p) => p.teamId !== teamId);
   const ballOwner = players.find((p) => p.id === ball.ownerId) ?? null;
   const teamHasBall = ballOwner?.teamId === teamId;
   const speedMult = teamId === 'away' ? difficulty.aiSpeedFactor : 1.0;
+  const pressMult = teamId === 'home' && manualTactics ? manualTactics.pressRangeMult : 1.0;
+  const pressStamMult = teamId === 'home' && manualTactics ? manualTactics.staminaMult : 1.0;
+  const runShift = teamId === 'home' && manualTactics ? manualTactics.runShift : 1.0;
+  const mentalityPush = teamId === 'home' && manualTactics ? manualTactics.pushOffset : 0;
 
   // Choose closest outfielder to press the ball when defending
   let presserId = null;
@@ -173,24 +177,24 @@ export function updateTeamTactics(players, teamId, ball, controlledId, pressingA
 
     // Defending: primary presser closes down ball carrier
     if (!teamHasBall && player.id === presserId) {
-      const pressRange = teamId === 'away' ? 14 * difficulty.aiPressRate : 16;
+      const pressRange = teamId === 'away' ? 14 * difficulty.aiPressRate : 16 * pressMult;
       const shouldSprintPress = pressingActive || Math.hypot(player.x - ball.x, player.z - ball.z) < pressRange;
       player.isPressing = shouldSprintPress;
       movePlayerToward(player, ball.x, ball.z, dt, shouldSprintPress, false, speedMult);
       if (shouldSprintPress) {
-        player.stamina = Math.max(0, player.stamina - PHYSICS.staminaDrainPress * 0.35 * dt);
+        player.stamina = Math.max(0, player.stamina - PHYSICS.staminaDrainPress * 0.35 * pressStamMult * dt);
       }
       continue;
     }
 
     // Attacking & defensive formation shifting
-    const ballShiftX = ball.x * 0.42 + (teamHasBall ? team.attackDir * 10.5 : -team.attackDir * 6.0);
+    const ballShiftX = ball.x * 0.42 + (teamHasBall ? team.attackDir * 10.5 * runShift : -team.attackDir * 6.0);
     const ballShiftZ = ball.z * 0.32;
-    let targetX = player.anchor.x + ballShiftX * 0.55;
+    let targetX = player.anchor.x + ballShiftX * 0.55 + mentalityPush;
     let targetZ = player.anchor.z + ballShiftZ;
 
     if (teamHasBall && (player.role === 'ST' || player.role === 'RW' || player.role === 'LW')) {
-      targetX += team.attackDir * 8.5;
+      targetX += team.attackDir * 8.5 * runShift;
     }
 
     const clamped = clampToPitch(targetX, targetZ, 2.4);
