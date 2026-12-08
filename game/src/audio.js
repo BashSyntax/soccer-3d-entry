@@ -144,6 +144,23 @@ export function createMatchAudio() {
     });
   }
 
+  function playStadiumIntroSwell() {
+    const audio = ensureContext();
+    if (!audio || !crowdGain) return;
+    const now = audio.currentTime;
+    crowdGain.gain.cancelScheduledValues(now);
+    crowdGain.gain.setValueAtTime(0.04, now);
+    crowdGain.gain.linearRampToValueAtTime(0.22, now + 1.8);
+    crowdGain.gain.exponentialRampToValueAtTime(0.06, now + 5.5);
+  }
+
+  function playFinalWhistle() {
+    // Authentic triple full-time referee whistle (short - short - long)
+    playWhistle(false);
+    setTimeout(() => playWhistle(false), 320);
+    setTimeout(() => playWhistle(true), 660);
+  }
+
   function setEnabled(flag) {
     enabled = Boolean(flag);
     if (crowdGain && ctx) {
@@ -159,6 +176,8 @@ export function createMatchAudio() {
     ensureContext,
     playKick,
     playWhistle,
+    playFinalWhistle,
+    playStadiumIntroSwell,
     playPostClang,
     playGoalRoar,
     setEnabled,

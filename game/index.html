@@ -64,6 +64,41 @@
         <span id="nameplate-text">#10 K. VARGAS</span>
       </div>
 
+      <!-- Pre-Match & Post-Match Broadcast Presentation Layer -->
+      <div id="presentation-overlay" class="presentation-overlay hidden">
+        <section id="pres-stadium-card" class="hud-panel pres-stadium-card hidden">
+          <div id="pres-fixture-kicker" class="modal-kicker">EXHIBITION QUICK MATCH • NIGHT FLOODLIGHTS</div>
+          <h2 id="pres-stadium-title" class="pres-stadium-title">STRIKER DOME ARENA</h2>
+          <div class="pres-vs-strip">
+            <span id="pres-home-pill" class="pres-club-pill">★ SOLARIS FC</span>
+            <span class="vs-pill">VS</span>
+            <span id="pres-away-pill" class="pres-club-pill away">❖ AURORA UTD</span>
+          </div>
+        </section>
+
+        <section id="pres-lineup-card" class="hud-panel pres-lineup-card hidden">
+          <div class="pres-lineup-header">
+            <span class="modal-kicker">OFFICIAL MATCHDAY LINEUPS • STARTING XI</span>
+          </div>
+          <div class="pres-lineup-grid">
+            <div class="pres-team-col">
+              <div id="pres-home-header" class="pres-team-head">★ SOLARIS FC</div>
+              <div id="pres-home-xi" class="pres-xi-list"></div>
+            </div>
+            <div class="pres-team-col">
+              <div id="pres-away-header" class="pres-team-head away">❖ AURORA UTD</div>
+              <div id="pres-away-xi" class="pres-xi-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <div id="pres-skip-bar" class="hud-panel pres-skip-bar">
+          <span class="replay-dot"></span>
+          <span id="pres-stage-label" class="pres-stage-label">STADIUM INTRODUCTION</span>
+          <button id="btn-skip-presentation" class="mini-hud-btn" type="button">SKIP (SPACE)</button>
+        </div>
+      </div>
+
       <!-- Cinematic Replay Letterbox Bars -->
       <div id="replay-letterbox-top" class="replay-letterbox top hidden"></div>
       <div id="replay-letterbox-bottom" class="replay-letterbox bottom hidden"></div>
@@ -529,11 +564,26 @@
             <img class="ft-avatar" src="./assets/aurora-captain.png" alt="Opponent" />
           </div>
         </div>
-        <div class="stats-grid" id="ft-stats-grid">
+        <div class="ft-tabs">
+          <button id="ft-tab-stats" class="tab-btn active" type="button">MATCH STATISTICS</button>
+          <button id="ft-tab-ratings" class="tab-btn" type="button">PLAYER PERFORMANCE</button>
+        </div>
+        <div id="ft-pane-stats" class="stats-grid">
           <div class="stat-row"><span id="stat-poss-home">56%</span><span class="stat-name">POSSESSION</span><span id="stat-poss-away">44%</span></div>
-          <div class="stat-row"><span id="stat-shots-home">8</span><span class="stat-name">SHOTS (ON TARGET)</span><span id="stat-shots-away">5</span></div>
-          <div class="stat-row"><span id="stat-pass-home">24</span><span class="stat-name">PASSES COMPLETED</span><span id="stat-pass-away">19</span></div>
-          <div class="stat-row"><span id="stat-tackle-home">6</span><span class="stat-name">PRESS INTERCEPTIONS</span><span id="stat-tackle-away">4</span></div>
+          <div class="stat-row"><span id="stat-shots-home">8</span><span class="stat-name">TOTAL SHOTS</span><span id="stat-shots-away">5</span></div>
+          <div class="stat-row"><span id="stat-sot-home">5</span><span class="stat-name">SHOTS ON TARGET</span><span id="stat-sot-away">3</span></div>
+          <div class="stat-row"><span id="stat-pass-home">84%</span><span class="stat-name">PASS ACCURACY</span><span id="stat-pass-away">79%</span></div>
+          <div class="stat-row"><span id="stat-fouls-home">1</span><span class="stat-name">FOULS</span><span id="stat-fouls-away">2</span></div>
+          <div class="stat-row"><span id="stat-corners-home">3</span><span class="stat-name">CORNERS</span><span id="stat-corners-away">1</span></div>
+          <div class="stat-row"><span id="stat-saves-home">2</span><span class="stat-name">GOALKEEPER SAVES</span><span id="stat-saves-away">4</span></div>
+        </div>
+        <div id="ft-pane-ratings" class="ft-ratings-wrap hidden">
+          <table class="league-table ft-ratings-table">
+            <thead>
+              <tr><th>PLAYER</th><th>POS</th><th>G</th><th>A</th><th>SV</th><th>RTG</th></tr>
+            </thead>
+            <tbody id="ft-ratings-body"></tbody>
+          </table>
         </div>
         <div class="motm-strip" id="ft-motm">MAN OF THE MATCH: K. VARGAS (#10 SOLARIS FC)</div>
         <div class="reward-strip" id="ft-reward">+$3.5M VICTORY TRANSFER BONUS EARNED</div>

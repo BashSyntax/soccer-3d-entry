@@ -249,6 +249,10 @@ async function bootstrapStrikerDome() {
     });
   });
 
+  document.getElementById('btn-skip-presentation')?.addEventListener('click', () => {
+    match.skipCinematic();
+  });
+
   document.getElementById('btn-skip-replay')?.addEventListener('click', () => {
     match.skipCinematic();
   });
@@ -358,6 +362,24 @@ async function bootstrapStrikerDome() {
     settingsOverlay?.classList.add('hidden');
   });
 
+  // Full-Time Statistics / Player Performance Tabs
+  const ftTabStats = document.getElementById('ft-tab-stats');
+  const ftTabRatings = document.getElementById('ft-tab-ratings');
+  const ftPaneStats = document.getElementById('ft-pane-stats');
+  const ftPaneRatings = document.getElementById('ft-pane-ratings');
+  ftTabStats?.addEventListener('click', () => {
+    ftTabStats.classList.add('active');
+    ftTabRatings?.classList.remove('active');
+    ftPaneStats?.classList.remove('hidden');
+    ftPaneRatings?.classList.add('hidden');
+  });
+  ftTabRatings?.addEventListener('click', () => {
+    ftTabRatings.classList.add('active');
+    ftTabStats?.classList.remove('active');
+    ftPaneRatings?.classList.remove('hidden');
+    ftPaneStats?.classList.add('hidden');
+  });
+
   // Hub Market sub-tabs
   const hubTabTr = document.getElementById('hub-tab-transfers');
   const hubTabAuc = document.getElementById('hub-tab-auction');
@@ -404,6 +426,7 @@ async function bootstrapStrikerDome() {
     atmosphere,
     replay,
     celebrations: match.celebrations,
+    presentation: match.presentation,
     cinematicPost,
     ball,
     stadium,
@@ -435,12 +458,12 @@ async function bootstrapStrikerDome() {
         match.step(PHYSICS.fixedDt, latestInput);
         stadium.updateStadium(PHYSICS.fixedDt, elapsed);
         atmosphere.updateAtmosphere(PHYSICS.fixedDt);
-        cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball, match.players, replay, match.celebrations);
+        cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball, match.players, replay, match.celebrations, match.presentation);
       }
       accumulator -= PHYSICS.fixedDt;
     }
 
-    hud.updateHud(match.state, match.players, ball, latestInput, market.state, competitions, atmosphere, cameraRig.camera, replay);
+    hud.updateHud(match.state, match.players, ball, latestInput, market.state, competitions, atmosphere, cameraRig.camera, replay, match.presentation);
     if (match.state.phase === 'GOAL_REPLAY' && cinematicPost.isSupported()) {
       cinematicPost.render(scene, cameraRig.camera, cameraRig.getCinematicParams());
     } else {

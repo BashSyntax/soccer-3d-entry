@@ -3,9 +3,11 @@ import { animatePlayerRig, applyClubKitColors, applyPlayerUpgrade, createPlayerR
 import { kickBall, resetBallToCenter, stepBallPhysics } from './ball.js';
 import { clampToPitch, findBestPassTarget, movePlayerToward, updateTeamTactics } from './tactics.js';
 import { createCelebrationSystem } from './celebrations.js';
+import { createPresentationDirector } from './presentation.js';
 
 export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market = null, competitions = null, atmosphere = null, replay = null) {
   const celebrations = createCelebrationSystem();
+  const presentation = createPresentationDirector();
   const players = [];
   for (const teamId of ['home', 'away']) {
     for (const spec of TEAMS[teamId].roster) {
@@ -62,12 +64,37 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     stats: {
       possessionTicks: { home: 1, away: 1 },
       shots: { home: 0, away: 0 },
+      shotsOnTarget: { home: 0, away: 0 },
       passes: { home: 0, away: 0 },
+      passesAttempted: { home: 0, away: 0 },
       interceptions: { home: 0, away: 0 },
+      fouls: { home: 0, away: 0 },
+      corners: { home: 0, away: 0 },
+      saves: { home: 0, away: 0 },
+      playerStats: {},
       scorers: [],
     },
     stealCooldown: 0,
+    foulCooldown: 0,
   };
+
+  function getPlayerStat(playerId) {
+    if (!playerId) return null;
+    if (!state.stats.playerStats[playerId]) {
+      state.stats.playerStats[playerId] = {
+        goals: 0,
+        assists: 0,
+        shots: 0,
+        shotsOnTarget: 0,
+        passes: 0,
+        passesCompleted: 0,
+        saves: 0,
+        tackles: 0,
+        fouls: 0,
+      };
+    }
+    return state.stats.playerStats[playerId];
+  }
 
   function getManualTacticsConfig() {
     const pr = TACTIC_OPTIONS.pressing.find((o) => o.id === state.tactics.pressing) ?? TACTIC_OPTIONS.pressing[1];
@@ -273,6 +300,8 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
 
   function skipCinematic() {
     if (state.phase === 'PREMATCH_INTRO') {
+      presentation.skipActivePresentation();
+      cameraRig.resetReplayCameraState?.();
       state.phase = 'KICKOFF';
       state.phaseTimer = MATCH.kickoffFreezeSeconds;
       placePlayersForKickoff('home');
@@ -293,10 +322,17 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       const concedingTeam = state.lastGoalTeam === 'home' ? 'away' : 'home';
       placePlayersForKickoff(concedingTeam);
       audio.playWhistle(false);
+    } else if (state.phase === 'POSTMATCH_CINEMATIC') {
+      presentation.skipActivePresentation();
+      cameraRig.resetReplayCameraState?.();
+      state.phase = 'FULLTIME';
+      state.banner.visible = false;
     }
   }
 
   function startNewMatch(skipIntro = false) {
+    presentation.beginNewMatchSession();
+    celebrations.resetAllCelebrations(players);
     if (competitions) {
       const fixture = competitions.getActiveFixture();
       state.fixtureLabel = fixture.label;
@@ -308,14 +344,22 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     state.clockSeconds = 0;
     state.slowMoTimer = 0;
     state.introProgress = 0;
+    state.foulCooldown = 0;
     state.lastCompetitionNote = '';
     state.stats = {
       possessionTicks: { home: 1, away: 1 },
       shots: { home: 0, away: 0 },
+      shotsOnTarget: { home: 0, away: 0 },
       passes: { home: 0, away: 0 },
+      passesAttempted: { home: 0, away: 0 },
       interceptions: { home: 0, away: 0 },
+      fouls: { home: 0, away: 0 },
+      corners: { home: 0, away: 0 },
+      saves: { home: 0, away: 0 },
+      playerStats: {},
       scorers: [],
     };
+    for (const p of players) getPlayerStat(p.id);
     replay?.clear();
     resetBallToCenter(ball);
     audio.ensureContext();
@@ -329,16 +373,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     }
 
     state.phase = 'PREMATCH_INTRO';
-    state.phaseTimer = 3.2;
-    positionPlayersForLineup(0);
-    state.banner = {
-      visible: true,
-      kicker: state.fixtureLabel,
-      title: `${state.homeClub.code} vs ${state.opponentClub.code}`,
-      sub: 'TEAMS ENTERING THE PITCH — PRESS SPACE TO SKIP',
-      away: false,
-    };
-    atmosphere?.pushAnnouncement('STADIUM PA', `WELCOME TO STRIKER DOME! ${state.homeClub.name} vs ${state.opponentClub.name}`, 3.5);
+    state.phaseTimer = 10.5;
+    state.banner.visible = false;
+    presentation.startPreMatch(state, players, referee, atmosphere, audio, stadium);
   }
 
   function selectNearestHomePlayer(excludeId = null) {
@@ -374,7 +411,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     kickBall(ball, dirX, dirZ, speed, lift, 0, passer.teamId, passer.id);
     passer.kickTimer = 0.28;
     state.stealCooldown = 0.24;
-    state.stats.passes[passer.teamId] += 1;
+    state.stats.passesAttempted[passer.teamId] += 1;
+    const ps = getPlayerStat(passer.id);
+    if (ps) ps.passes += 1;
     atmosphere?.spawnTurfSpray(ball.x, ball.z, 5, false);
     audio.playKick(0.42);
 
@@ -404,7 +443,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     kickBall(ball, dx, dz, 25, 8.2, spin, passer.teamId, passer.id);
     passer.kickTimer = 0.28;
     state.stealCooldown = 0.26;
-    state.stats.passes[passer.teamId] += 1;
+    state.stats.passesAttempted[passer.teamId] += 1;
+    const ps = getPlayerStat(passer.id);
+    if (ps) ps.passes += 1;
     atmosphere?.spawnTurfSpray(ball.x, ball.z, 7, false);
     atmosphere?.pushAnnouncement('WING PLAY', `${passer.name} WHIPS IN A LOFTED CROSS!`, 2.2);
     audio.playKick(0.65);
@@ -424,6 +465,13 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     shooter.kickTimer = 0.28;
     state.stealCooldown = 0.28;
     state.stats.shots[shooter.teamId] += 1;
+    const onTarget = Math.abs(targetZ) <= PITCH.goalWidth * 0.5;
+    if (onTarget) state.stats.shotsOnTarget[shooter.teamId] += 1;
+    const ss = getPlayerStat(shooter.id);
+    if (ss) {
+      ss.shots += 1;
+      if (onTarget) ss.shotsOnTarget += 1;
+    }
     stadium.setShotArc(null, 0, 0, 0);
     atmosphere?.spawnTurfSpray(ball.x, ball.z, 12, true);
     audio.playKick(0.75 + p * 0.25);
@@ -460,6 +508,10 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     state.scorePulseTeam = scoringTeam;
     state.scorePulseTimer = 1.2;
     state.stats.scorers.push({ team: scoringTeam, player: scorerLabel, assist: assistLabel });
+    const scorerStat = getPlayerStat(scorer?.id);
+    if (scorerStat) scorerStat.goals += 1;
+    const assistStat = getPlayerStat(assistPlayer?.id);
+    if (assistStat) assistStat.assists += 1;
     if (scoringTeam === 'home') {
       market?.earnReward(1.0, `Goal bonus (${scorerLabel})`);
     }
@@ -606,6 +658,14 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
         kickBall(ball, clearDir, (gk.z > 0 ? -0.4 : 0.4), 24, 5.5, 0, gk.teamId, gk.id);
         gk.kickTimer = 0.26;
         state.stealCooldown = 0.32;
+        state.stats.saves[gk.teamId] += 1;
+        const gkStat = getPlayerStat(gk.id);
+        if (gkStat) gkStat.saves += 1;
+        // Count deflected corner pressure when a hard shot is parried wide
+        if (Math.abs(ball.z) > PITCH.goalWidth * 0.28) {
+          const attackingTeam = gk.teamId === 'home' ? 'away' : 'home';
+          state.stats.corners[attackingTeam] += 1;
+        }
         atmosphere?.pushAnnouncement('BIG SAVE!', `${gk.name} DENIES THE SHOT!`, 2.4);
         audio.playKick(0.68);
       },
@@ -646,6 +706,8 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
               ball.lastTouchPlayerId = opp.id;
               state.stealCooldown = 0.48;
               state.stats.interceptions[opp.teamId] += 1;
+              const oppStat = getPlayerStat(opp.id);
+              if (oppStat) oppStat.tackles += 1;
               audio.playKick(0.32);
               if (opp.teamId === 'home' && opp.role !== 'GK') {
                 state.controlledId = opp.id;
@@ -668,6 +730,11 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       }
       if (closest) {
         if (ball.lastTouchPlayerId && ball.lastTouchPlayerId !== closest.id) {
+          if (ball.lastTouchTeam === closest.teamId) {
+            state.stats.passes[closest.teamId] += 1;
+            const passerStat = getPlayerStat(ball.lastTouchPlayerId);
+            if (passerStat) passerStat.passesCompleted += 1;
+          }
           ball.prevTouchTeam = ball.lastTouchTeam;
           ball.prevTouchPlayerId = ball.lastTouchPlayerId;
         }
@@ -681,6 +748,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     }
 
     // Physical shoulder-to-shoulder player collision separation & bump reactions
+    if (state.foulCooldown > 0) state.foulCooldown = Math.max(0, state.foulCooldown - dt);
     for (let i = 0; i < players.length; i++) {
       for (let j = i + 1; j < players.length; j++) {
         const a = players[i];
@@ -690,6 +758,16 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
         const dist = Math.hypot(dx, dz);
         const minSep = PHYSICS.playerRadius * 2.05;
         if (dist > 0.001 && dist < minSep) {
+          // Track reckless collision fouls when a lunging tackler hits an opponent off the ball
+          if (a.teamId !== b.teamId && state.foulCooldown <= 0) {
+            const fouler = a.tackleTimer > 0 && ball.ownerId !== a.id ? a : (b.tackleTimer > 0 && ball.ownerId !== b.id ? b : null);
+            if (fouler) {
+              state.stats.fouls[fouler.teamId] += 1;
+              const fStat = getPlayerStat(fouler.id);
+              if (fStat) fStat.fouls += 1;
+              state.foulCooldown = 2.4;
+            }
+          }
           const push = (minSep - dist) * 0.52;
           const nx = dx / dist;
           const nz = dz / dist;
@@ -725,12 +803,21 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     }
 
     if (state.phase === 'PREMATCH_INTRO') {
-      state.phaseTimer -= dt;
-      state.introProgress = Math.min(1, 1 - state.phaseTimer / 3.2);
-      positionPlayersForLineup(Math.min(1, state.introProgress * 1.35));
+      const done = presentation.stepPreMatch(dt, players, referee, atmosphere);
+      state.introProgress = presentation.getProgress();
       for (const p of players) animatePlayerRig(p, dt, false);
       animatePlayerRig(referee, dt, false);
-      if (input?.skipPressed || state.phaseTimer <= 0) {
+      if (input?.skipPressed || done) {
+        skipCinematic();
+      }
+      return;
+    }
+
+    if (state.phase === 'POSTMATCH_CINEMATIC') {
+      const done = presentation.stepPostMatch(dt, players);
+      for (const p of players) animatePlayerRig(p, dt, false);
+      animatePlayerRig(referee, dt, false);
+      if (input?.skipPressed || done) {
         skipCinematic();
       }
       return;
@@ -793,7 +880,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
         };
         audio.playWhistle(true);
       } else if (state.half === 2 && state.clockSeconds >= MATCH.halfDurationSeconds * 2) {
-        state.phase = 'FULLTIME';
+        state.phase = 'POSTMATCH_CINEMATIC';
         state.banner.visible = false;
         if (state.score.home > state.score.away) {
           market?.earnReward(3.5, 'Match Victory Bonus');
@@ -812,7 +899,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
             market?.earnReward(res.extraBonus, res.summary);
           }
         }
-        audio.playWhistle(true);
+        presentation.startPostMatch(state, players, audio, stadium, atmosphere);
       }
     } else if (state.phase === 'GOAL_CELEBRATION') {
       const simDt = state.slowMoTimer > 0 ? dt * 0.35 : dt;
@@ -865,6 +952,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     bench,
     referee,
     celebrations,
+    presentation,
     startNewMatch,
     skipCinematic,
     returnToMainMenu,

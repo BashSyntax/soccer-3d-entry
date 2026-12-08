@@ -30,10 +30,11 @@ export function createBroadcastCamera(aspect) {
   let shakeIntensity = 0;
   let cameraMode = 'tele'; // 'tele' | 'dynamic'
 
-  // Replay & celebration transition state
+  // Replay, celebration & presentation transition state
   let wasInReplay = false;
   let lastReplayAngle = null;
   let lastCelebrationStage = null;
+  let lastPresentationStage = null;
   let transitionProgress = 1;
   let transitionDuration = 0.55;
   let replayOrbitTime = 0;
@@ -196,13 +197,14 @@ export function createBroadcastCamera(aspect) {
     return 6.5;
   }
 
-  function updateBroadcastCamera(dt, elapsed, matchState, ball, players = [], replay = null, celebrations = null) {
+  function updateBroadcastCamera(dt, elapsed, matchState, ball, players = [], replay = null, celebrations = null, presentation = null) {
     prevPos.copy(currentPos);
     prevLook.copy(currentLook);
 
     let lerpSpeed = 4.6;
     const inReplay = matchState.phase === 'GOAL_REPLAY' && Boolean(replay);
     const inCelebration = matchState.phase === 'GOAL_CELEBRATION';
+    const inPresentation = matchState.phase === 'PREMATCH_INTRO' || matchState.phase === 'POSTMATCH_CINEMATIC';
 
     if (wasInReplay && !inReplay) {
       // Cleanly restore gameplay camera FOV & disable cinematic effects on replay exit
@@ -211,6 +213,9 @@ export function createBroadcastCamera(aspect) {
     if (!inCelebration) {
       lastCelebrationStage = null;
     }
+    if (!inPresentation) {
+      lastPresentationStage = null;
+    }
 
     if (matchState.phase === 'TITLE') {
       const angle = elapsed * 0.16;
@@ -218,19 +223,75 @@ export function createBroadcastCamera(aspect) {
       targetLook.set(0, 1.2, -1);
       targetFov = DEFAULT_GAMEPLAY_FOV;
     } else if (matchState.phase === 'PREMATCH_INTRO') {
-      const t = matchState.introProgress ?? 0;
-      if (t < 0.5) {
-        const p = t / 0.5;
-        const flyAngle = -0.75 + p * 1.15;
-        targetPos.set(Math.sin(flyAngle) * 42, 26 - p * 9, Math.cos(flyAngle) * 46);
-        targetLook.set(0, 1.5, -2);
-      } else {
-        const p = (t - 0.5) / 0.5;
-        targetPos.set(-14 + p * 28, 8.5, 19);
-        targetLook.set(0, 1.8, -1);
+      const stage = presentation?.getStageId?.() ?? 'stadium_flyover';
+      const sp = presentation?.getStageProgress?.() ?? (matchState.introProgress ?? 0);
+      if (stage !== lastPresentationStage) {
+        lastPresentationStage = stage;
+        startReplayTransition(0.65);
       }
-      targetFov = DEFAULT_GAMEPLAY_FOV;
-      lerpSpeed = 3.2;
+
+      if (stage === 'stadium_flyover') {
+        // 1. Sweeping Aerial Stadium Flyover showing architecture, floodlights, crowd & pitch
+        const flyAngle = -0.95 + sp * 1.55;
+        targetPos.set(Math.sin(flyAngle) * 48, 32 - sp * 11, Math.cos(flyAngle) * 52);
+        targetLook.set(0, 2.2, -2);
+        targetFov = 46 - sp * 4;
+      } else if (stage === 'team_lineups') {
+        // 2. Low-angle pitchside showcase glide during Starting XI presentation
+        targetPos.set(-22 + sp * 44, 14.5, 32 - Math.sin(sp * Math.PI) * 5);
+        targetLook.set(0, 1.5, -4);
+        targetFov = 40;
+      } else if (stage === 'player_entrance') {
+        // 3. Tunnel exit tracking -> midfield lineup dolly shot
+        if (sp < 0.55) {
+          const u = sp / 0.55;
+          targetPos.set(6 - u * 12, 6.2 + u * 2.5, -14 + u * 22);
+          targetLook.set(0, 1.8, -16 + u * 12);
+          targetFov = 36;
+        } else {
+          const u = (sp - 0.55) / 0.45;
+          targetPos.set(-16 + u * 32, 7.2, 16);
+          targetLook.set(0, 1.8, -2.2);
+          targetFov = 35;
+        }
+      } else {
+        // 4. Kickoff Prep: smooth pull-up into the exact live Broadcast Camera
+        targetPos.set(0, 34.5, 49.5);
+        targetLook.set(0, 0.8, -1.8);
+        targetFov = DEFAULT_GAMEPLAY_FOV;
+      }
+      lerpSpeed = 4.2;
+    } else if (matchState.phase === 'POSTMATCH_CINEMATIC') {
+      const stage = presentation?.getStageId?.() ?? 'fulltime_whistle';
+      const sp = presentation?.getStageProgress?.() ?? 0;
+      if (stage !== lastPresentationStage) {
+        lastPresentationStage = stage;
+        startReplayTransition(0.6);
+      }
+
+      const featId = presentation?.getFeaturedPlayerId?.() ?? 'h-fw';
+      const star = players.find((p) => p.id === featId) ?? players[4];
+
+      if (stage === 'fulltime_whistle') {
+        // Stage 1: Wide pitch reaction shot as referee blows final whistle
+        const pan = -0.3 + sp * 0.6;
+        targetPos.set(Math.sin(pan) * 26, 20, 38);
+        targetLook.set(0, 1.6, 0);
+        targetFov = 40;
+      } else if (stage === 'winner_closeup' && star) {
+        // Stage 2: Telephoto close-up orbit on Man of the Match / winning star
+        const orbit = elapsed * 0.7;
+        targetPos.set(star.x + Math.sin(orbit) * 8.2, 3.9, star.z + Math.cos(orbit) * 8.2);
+        targetLook.set(star.x, 1.6, star.z);
+        targetFov = 30;
+      } else {
+        // Stage 3: Sweeping crowd salute pullback
+        const sweep = -0.6 + sp * 1.2;
+        targetPos.set(Math.sin(sweep) * 38, 25 + sp * 7, 46);
+        targetLook.set(0, 2.0, -3);
+        targetFov = 43;
+      }
+      lerpSpeed = 4.4;
     } else if (inCelebration) {
       const goalX = matchState.lastGoalSide === 'right' ? 32 : -32;
       const scorer = players.find((p) => p.id === matchState.lastGoalScorerId);
@@ -300,7 +361,7 @@ export function createBroadcastCamera(aspect) {
       targetFov = DEFAULT_GAMEPLAY_FOV;
     }
 
-    if ((inReplay || inCelebration) && transitionProgress < 1) {
+    if ((inReplay || inCelebration || inPresentation) && transitionProgress < 1) {
       transitionProgress = Math.min(1, transitionProgress + dt / Math.max(0.15, transitionDuration));
       const eased = easeInOutCubic(transitionProgress);
       blendedPos.copy(transFromPos).lerp(targetPos, eased);
@@ -371,6 +432,7 @@ export function createBroadcastCamera(aspect) {
     getCurrentFov: () => currentFov,
     getActiveReplayAngle: () => lastReplayAngle,
     getActiveCelebrationStage: () => lastCelebrationStage,
+    getActivePresentationStage: () => lastPresentationStage,
     isTransitioning: () => transitionProgress < 1,
     getCinematicParams: () => cinematicParams,
     updateBroadcastCamera,

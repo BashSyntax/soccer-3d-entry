@@ -510,10 +510,15 @@ export function buildStadium(scene, shaders) {
     shotArcLine.visible = true;
   }
 
+  function setCrowdExcitement(level) {
+    crowdExcitement = Math.max(crowdExcitement, Math.min(1, Number(level) || 0));
+  }
+
   return {
     skyDome,
     updateStadium,
     triggerGoalCelebration,
+    setCrowdExcitement,
     setPassLane,
     setShotArc,
   };

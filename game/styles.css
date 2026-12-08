@@ -1706,3 +1706,166 @@ kbd {
   line-height: 1.42;
   color: rgba(220, 234, 248, 0.78);
 }
+
+/* Pre-Match & Post-Match Broadcast Presentation Overlays */
+.presentation-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 26;
+}
+
+.pres-stadium-card {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(640px, 90vw);
+  padding: 20px 26px;
+  text-align: center;
+  border-color: rgba(255, 202, 58, 0.5);
+}
+
+.pres-stadium-title {
+  margin: 6px 0 14px;
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+}
+
+.pres-vs-strip {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.pres-club-pill {
+  padding: 7px 14px;
+  border-radius: 9px;
+  background: rgba(12, 22, 38, 0.85);
+  border: 2px solid #ffca3a;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #fff6d6;
+}
+
+.pres-club-pill.away {
+  border-color: #29d3f2;
+  color: #d6f7ff;
+}
+
+.pres-lineup-card {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(760px, 92vw);
+  padding: 16px 20px;
+  border-color: rgba(66, 232, 255, 0.45);
+}
+
+.pres-lineup-header {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.pres-lineup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.pres-team-head {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border-left: 4px solid #ffca3a;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  margin-bottom: 7px;
+}
+
+.pres-xi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pres-xi-row {
+  display: grid;
+  grid-template-columns: 34px 1fr 44px;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(8, 16, 28, 0.58);
+  font-size: 11px;
+  font-weight: 700;
+  color: #dbe9f8;
+}
+
+.pres-xi-row.star-player {
+  background: linear-gradient(90deg, rgba(255, 202, 58, 0.28), rgba(255, 202, 58, 0.06));
+  border: 1px solid rgba(255, 202, 58, 0.55);
+  color: #ffe88f;
+  font-weight: 900;
+}
+
+.xi-num {
+  color: #ffca3a;
+  font-weight: 900;
+}
+
+.xi-pos {
+  text-align: right;
+  font-size: 10px;
+  font-weight: 900;
+  color: #7cd8ff;
+}
+
+.pres-skip-bar {
+  bottom: 38px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  pointer-events: auto;
+}
+
+.pres-stage-label {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #e8f4ff;
+}
+
+.ft-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ft-ratings-wrap {
+  max-height: 215px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: rgba(6, 13, 22, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ft-ratings-table {
+  margin-bottom: 0;
+}
+
+@media (max-width: 680px) {
+  .pres-lineup-grid {
+    grid-template-columns: 1fr;
+  }
+}

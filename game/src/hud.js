@@ -45,12 +45,33 @@ export function createHudController() {
     statPossAway: document.getElementById('stat-poss-away'),
     statShotsHome: document.getElementById('stat-shots-home'),
     statShotsAway: document.getElementById('stat-shots-away'),
+    statSotHome: document.getElementById('stat-sot-home'),
+    statSotAway: document.getElementById('stat-sot-away'),
     statPassHome: document.getElementById('stat-pass-home'),
     statPassAway: document.getElementById('stat-pass-away'),
-    statTackleHome: document.getElementById('stat-tackle-home'),
-    statTackleAway: document.getElementById('stat-tackle-away'),
+    statFoulsHome: document.getElementById('stat-fouls-home'),
+    statFoulsAway: document.getElementById('stat-fouls-away'),
+    statCornersHome: document.getElementById('stat-corners-home'),
+    statCornersAway: document.getElementById('stat-corners-away'),
+    statSavesHome: document.getElementById('stat-saves-home'),
+    statSavesAway: document.getElementById('stat-saves-away'),
+    ftRatingsBody: document.getElementById('ft-ratings-body'),
     ftMotm: document.getElementById('ft-motm'),
     ftReward: document.getElementById('ft-reward'),
+    scoreboardBar: document.getElementById('scoreboard-bar'),
+    clubBar: document.getElementById('club-bar'),
+    presentationOverlay: document.getElementById('presentation-overlay'),
+    presStadiumCard: document.getElementById('pres-stadium-card'),
+    presFixtureKicker: document.getElementById('pres-fixture-kicker'),
+    presStadiumTitle: document.getElementById('pres-stadium-title'),
+    presHomePill: document.getElementById('pres-home-pill'),
+    presAwayPill: document.getElementById('pres-away-pill'),
+    presLineupCard: document.getElementById('pres-lineup-card'),
+    presHomeHeader: document.getElementById('pres-home-header'),
+    presAwayHeader: document.getElementById('pres-away-header'),
+    presHomeXi: document.getElementById('pres-home-xi'),
+    presAwayXi: document.getElementById('pres-away-xi'),
+    presStageLabel: document.getElementById('pres-stage-label'),
     hudDiffBadge: document.getElementById('hud-diff-badge'),
     hudBudget: document.getElementById('hud-budget'),
     menuBudgetVal: document.getElementById('menu-budget-val'),
@@ -97,6 +118,8 @@ export function createHudController() {
   };
 
   const projVec = new THREE.Vector3();
+  let lastLineupKey = '';
+  let lastRatingsKey = '';
 
   const radarCtx = el.radarCanvas.getContext('2d');
 
@@ -290,7 +313,7 @@ export function createHudController() {
     }
   }
 
-  function updateHud(matchState, players, ball, input, marketState, competitions, atmosphere = null, camera = null, replay = null) {
+  function updateHud(matchState, players, ball, input, marketState, competitions, atmosphere = null, camera = null, replay = null, presentation = null) {
     const onMenu = matchState.phase === 'TITLE';
     el.titleOverlay.classList.toggle('hidden', !onMenu);
     el.matchHudLayer.classList.toggle('hidden', onMenu);
@@ -397,18 +420,57 @@ export function createHudController() {
       if (el.ftAwayName) el.ftAwayName.textContent = opp.name;
       el.ftHeadline.textContent = h > a ? `${home.name} VICTORY` : (a > h ? `${opp.name} VICTORY` : 'FULL TIME DRAW');
       el.ftScore.textContent = `${h} : ${a}`;
-      const totPoss = matchState.stats.possessionTicks.home + matchState.stats.possessionTicks.away;
-      const homePct = Math.round((matchState.stats.possessionTicks.home / totPoss) * 100);
-      el.statPossHome.textContent = `${homePct}%`;
-      el.statPossAway.textContent = `${100 - homePct}%`;
-      el.statShotsHome.textContent = String(matchState.stats.shots.home);
-      el.statShotsAway.textContent = String(matchState.stats.shots.away);
-      el.statPassHome.textContent = String(matchState.stats.passes.home);
-      el.statPassAway.textContent = String(matchState.stats.passes.away);
-      el.statTackleHome.textContent = String(matchState.stats.interceptions.home);
-      el.statTackleAway.textContent = String(matchState.stats.interceptions.away);
-      const topScorer = matchState.stats.scorers[0]?.player ?? 'K. VARGAS #10';
-      el.ftMotm.textContent = `MAN OF THE MATCH: ${topScorer}`;
+
+      const postData = presentation?.getPostMatchData?.();
+      const s = postData?.statsSummary;
+      if (s) {
+        el.statPossHome.textContent = `${s.possession.home}%`;
+        el.statPossAway.textContent = `${s.possession.away}%`;
+        el.statShotsHome.textContent = String(s.shots.home);
+        el.statShotsAway.textContent = String(s.shots.away);
+        if (el.statSotHome) el.statSotHome.textContent = String(s.shotsOnTarget.home);
+        if (el.statSotAway) el.statSotAway.textContent = String(s.shotsOnTarget.away);
+        el.statPassHome.textContent = `${s.passAccuracy.home}%`;
+        el.statPassAway.textContent = `${s.passAccuracy.away}%`;
+        if (el.statFoulsHome) el.statFoulsHome.textContent = String(s.fouls.home);
+        if (el.statFoulsAway) el.statFoulsAway.textContent = String(s.fouls.away);
+        if (el.statCornersHome) el.statCornersHome.textContent = String(s.corners.home);
+        if (el.statCornersAway) el.statCornersAway.textContent = String(s.corners.away);
+        if (el.statSavesHome) el.statSavesHome.textContent = String(s.saves.home);
+        if (el.statSavesAway) el.statSavesAway.textContent = String(s.saves.away);
+      }
+
+      const motm = postData?.motm;
+      if (motm) {
+        const motmClub = motm.teamId === 'home' ? home.code : opp.code;
+        el.ftMotm.textContent = `MAN OF THE MATCH: #${motm.number} ${motm.name} (${motmClub}) • RTG ${motm.rating.toFixed(1)} • ${motm.goals}G ${motm.assists}A ${motm.saves}SV`;
+      } else {
+        const topScorer = matchState.stats.scorers[0]?.player ?? 'K. VARGAS #10';
+        el.ftMotm.textContent = `MAN OF THE MATCH: ${topScorer}`;
+      }
+
+      if (el.ftRatingsBody && postData?.ratings) {
+        const rKey = `${h}:${a}:${postData.ratings.map((r) => `${r.id}${r.rating}`).join(',')}`;
+        if (rKey !== lastRatingsKey) {
+          lastRatingsKey = rKey;
+          el.ftRatingsBody.innerHTML = '';
+          postData.ratings.forEach((r, idx) => {
+            const tr = document.createElement('tr');
+            if (idx === 0) tr.className = 'home-row';
+            const clubTag = r.teamId === 'home' ? home.code : opp.code;
+            tr.innerHTML = `
+              <td>${idx === 0 ? '★ ' : ''}#${r.number} ${r.name} <span class="tr-meta">(${clubTag})</span></td>
+              <td>${r.role}</td>
+              <td>${r.goals}</td>
+              <td>${r.assists}</td>
+              <td>${r.saves}</td>
+              <td><strong>${r.rating.toFixed(1)}</strong></td>
+            `;
+            el.ftRatingsBody.appendChild(tr);
+          });
+        }
+      }
+
       const note = matchState.lastCompetitionNote ? ` • ${matchState.lastCompetitionNote}` : '';
       el.ftReward.textContent = `${matchState.lastRewardText || '+$3.5M VICTORY TRANSFER BONUS EARNED'}${note}`;
     }
@@ -429,13 +491,82 @@ export function createHudController() {
     }
 
     const inReplay = matchState.phase === 'GOAL_REPLAY';
+    const inPresentation = matchState.phase === 'PREMATCH_INTRO' || matchState.phase === 'POSTMATCH_CINEMATIC';
+    const presStage = presentation?.getStageId?.() ?? 'none';
+    const hidePlayHud = inReplay || inPresentation;
+    const showScoreboard = !inPresentation || presStage === 'kickoff_prep' || matchState.phase === 'POSTMATCH_CINEMATIC';
+
+    if (el.scoreboardBar) el.scoreboardBar.classList.toggle('hidden', !showScoreboard);
+    if (el.clubBar) el.clubBar.classList.toggle('hidden', inPresentation);
+    if (el.presentationOverlay) el.presentationOverlay.classList.toggle('hidden', !inPresentation);
     if (el.replayBug) el.replayBug.classList.toggle('hidden', !inReplay);
     if (el.replayDock) el.replayDock.classList.toggle('hidden', !inReplay);
-    if (el.replayLetterboxTop) el.replayLetterboxTop.classList.toggle('hidden', !inReplay);
-    if (el.replayLetterboxBottom) el.replayLetterboxBottom.classList.toggle('hidden', !inReplay);
-    if (el.playerHud) el.playerHud.classList.toggle('hidden', inReplay);
-    if (el.radarPanel) el.radarPanel.classList.toggle('hidden', inReplay);
-    if (el.controlsHud) el.controlsHud.classList.toggle('hidden', inReplay);
+    if (el.replayLetterboxTop) el.replayLetterboxTop.classList.toggle('hidden', !(inReplay || inPresentation));
+    if (el.replayLetterboxBottom) el.replayLetterboxBottom.classList.toggle('hidden', !(inReplay || inPresentation));
+    if (el.playerHud) el.playerHud.classList.toggle('hidden', hidePlayHud);
+    if (el.radarPanel) el.radarPanel.classList.toggle('hidden', hidePlayHud);
+    if (el.controlsHud) el.controlsHud.classList.toggle('hidden', hidePlayHud);
+
+    if (inPresentation && presentation) {
+      const preData = presentation.getPreMatchData?.();
+      const showStadiumCard = matchState.phase === 'PREMATCH_INTRO' && presStage === 'stadium_flyover';
+      const showLineupCard = matchState.phase === 'PREMATCH_INTRO' && presStage === 'team_lineups';
+      if (el.presStadiumCard) el.presStadiumCard.classList.toggle('hidden', !showStadiumCard);
+      if (el.presLineupCard) el.presLineupCard.classList.toggle('hidden', !showLineupCard);
+
+      const stageLabels = {
+        stadium_flyover: 'STADIUM INTRODUCTION',
+        team_lineups: 'OFFICIAL STARTING XI',
+        player_entrance: 'PLAYER TUNNEL ENTRANCE',
+        kickoff_prep: 'KICKOFF PREPARATION',
+        fulltime_whistle: 'FULL TIME • FINAL WHISTLE',
+        winner_closeup: 'POST-MATCH PLAYER REACTIONS',
+        crowd_salute: 'STADIUM SALUTE',
+      };
+      if (el.presStageLabel) el.presStageLabel.textContent = stageLabels[presStage] ?? 'MATCH PRESENTATION';
+
+      if (preData) {
+        if (el.presFixtureKicker) el.presFixtureKicker.textContent = `${preData.fixtureLabel} • ${preData.weatherLabel}`;
+        if (el.presStadiumTitle) el.presStadiumTitle.textContent = preData.stadiumName;
+        if (el.presHomePill) {
+          el.presHomePill.textContent = `${preData.home.badgeGlyph} ${preData.home.name}`;
+          el.presHomePill.style.borderColor = preData.home.primaryHex;
+        }
+        if (el.presAwayPill) {
+          el.presAwayPill.textContent = `${preData.away.badgeGlyph} ${preData.away.name}`;
+          el.presAwayPill.style.borderColor = preData.away.primaryHex;
+        }
+        if (showLineupCard && el.presHomeXi && el.presAwayXi) {
+          const lKey = `${preData.home.name}:${preData.away.name}:${preData.home.xi.length}`;
+          if (lKey !== lastLineupKey) {
+            lastLineupKey = lKey;
+            if (el.presHomeHeader) {
+              el.presHomeHeader.textContent = `${preData.home.badgeGlyph} ${preData.home.name} (${preData.home.code})`;
+              el.presHomeHeader.style.borderLeftColor = preData.home.primaryHex;
+            }
+            if (el.presAwayHeader) {
+              el.presAwayHeader.textContent = `${preData.away.badgeGlyph} ${preData.away.name} (${preData.away.code})`;
+              el.presAwayHeader.style.borderLeftColor = preData.away.primaryHex;
+            }
+            const renderXi = (targetEl, list) => {
+              targetEl.innerHTML = '';
+              list.forEach((p) => {
+                const row = document.createElement('div');
+                row.className = `pres-xi-row${p.isStar ? ' star-player' : ''}`;
+                row.innerHTML = `
+                  <span class="xi-num">#${p.number}</span>
+                  <span class="xi-name">${p.name}${p.isStar ? ' ★' : ''}</span>
+                  <span class="xi-pos">${p.role}</span>
+                `;
+                targetEl.appendChild(row);
+              });
+            };
+            renderXi(el.presHomeXi, preData.home.xi);
+            renderXi(el.presAwayXi, preData.away.xi);
+          }
+        }
+      }
+    }
 
     if (inReplay && replay) {
       const meta = replay.getGoalMeta();
