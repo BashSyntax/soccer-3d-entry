@@ -59,6 +59,24 @@
         <button id="btn-back-menu" class="mini-hud-btn" type="button">MENU</button>
       </nav>
 
+      <!-- Floating 3D-Projected Active Player Name Indicator -->
+      <div id="player-nameplate" class="player-nameplate hidden">
+        <span id="nameplate-text">#10 K. VARGAS</span>
+      </div>
+
+      <!-- Broadcast Instant Replay TV Bug -->
+      <div id="replay-bug" class="replay-bug hidden">
+        <span class="replay-dot"></span>
+        <span>INSTANT REPLAY • 0.5x</span>
+        <button id="btn-skip-replay" class="mini-hud-btn" type="button">SKIP</button>
+      </div>
+
+      <!-- Stadium PA & Match Event Notification Toast -->
+      <div id="pa-toast" class="pa-toast hidden">
+        <span id="pa-kicker" class="pa-kicker">STADIUM PA</span>
+        <span id="pa-message" class="pa-message">WELCOME TO STRIKER DOME!</span>
+      </div>
+
       <section id="event-banner" class="event-banner hidden" aria-live="polite">
         <div class="event-kicker" id="event-kicker">STRIKER DOME LIVE</div>
         <div class="event-title" id="event-title">GOAL!</div>
@@ -92,9 +110,9 @@
         <div class="ctrl-item"><kbd>WASD</kbd> Move</div>
         <div class="ctrl-item"><kbd>SHIFT</kbd> Sprint</div>
         <div class="ctrl-item"><kbd>LMB / J</kbd> Pass / Switch</div>
+        <div class="ctrl-item"><kbd>X</kbd> Lofted Cross</div>
         <div class="ctrl-item"><kbd>RMB / K</kbd> Rising Shot</div>
-        <div class="ctrl-item"><kbd>E / L</kbd> Press / Tackle</div>
-        <div class="ctrl-item"><kbd>F</kbd> Skill Feint</div>
+        <div class="ctrl-item"><kbd>E / F / C</kbd> Press / Feint / Cam</div>
       </aside>
     </div>
 
@@ -204,11 +222,16 @@
               </div>
 
               <div class="sub-section">
-                <div class="section-heading">3. MATCH DIFFICULTY LEVEL</div>
+                <div class="section-heading">3. MATCH DIFFICULTY &amp; STADIUM WEATHER</div>
                 <div class="pill-row left-align" id="title-diff-pills">
                   <button class="choice-pill" data-diff="rookie" type="button">EASY (ROOKIE)</button>
                   <button class="choice-pill active" data-diff="pro" type="button">NORMAL (PRO)</button>
                   <button class="choice-pill" data-diff="legend" type="button">HARD (LEGEND)</button>
+                </div>
+                <div class="pill-row left-align sub-gap" id="weather-pills">
+                  <button class="choice-pill active" data-weather="night" type="button">NIGHT FLOODLIGHTS</button>
+                  <button class="choice-pill" data-weather="sunset" type="button">GOLDEN SUNSET</button>
+                  <button class="choice-pill" data-weather="rain" type="button">STORMY RAIN</button>
                 </div>
               </div>
             </div>
@@ -499,6 +522,19 @@
               <button class="choice-pill" data-form="attacking" type="button">1-1-3 ATTACK</button>
               <button class="choice-pill" data-form="counter" type="button">2-1-2 COUNTER</button>
             </div>
+          </div>
+          <div class="setting-group">
+            <span class="setting-label">WEATHER &amp; CAMERA</span>
+            <div class="pill-row">
+              <button class="choice-pill active" data-weather="night" type="button">NIGHT</button>
+              <button class="choice-pill" data-weather="sunset" type="button">SUNSET</button>
+              <button class="choice-pill" data-weather="rain" type="button">RAIN</button>
+              <button id="btn-toggle-cam" class="choice-pill" type="button">CAM: TELE</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <span class="setting-label">QUICK SUBSTITUTION (SUB ON FRESH BENCH PLAYER)</span>
+            <div id="inmatch-sub-row" class="pill-row"></div>
           </div>
         </div>
         <div class="modal-actions">

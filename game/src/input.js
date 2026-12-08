@@ -8,9 +8,12 @@ export function createInputController(canvas, camera) {
   const pointerWorld = new THREE.Vector3(0, 0, 0);
 
   let passQueued = false;
+  let crossQueued = false;
   let pressQueued = false;
   let switchQueued = false;
   let feintQueued = false;
+  let cameraToggleQueued = false;
+  let skipQueued = false;
   let shotCharging = false;
   let shotCharge = 0;
   let shotReleasedPower = 0;
@@ -20,6 +23,16 @@ export function createInputController(canvas, camera) {
     keys.add(code);
     if (code === 'KeyJ' || code === 'Space') {
       passQueued = true;
+      skipQueued = true;
+    }
+    if (code === 'KeyX') {
+      crossQueued = true;
+    }
+    if (code === 'KeyC') {
+      cameraToggleQueued = true;
+    }
+    if (code === 'Enter') {
+      skipQueued = true;
     }
     if (code === 'KeyK') {
       shotCharging = true;
@@ -95,9 +108,12 @@ export function createInputController(canvas, camera) {
       sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
       pressingHeld: keys.has('KeyE') || keys.has('KeyL'),
       passPressed: passQueued,
+      crossPressed: crossQueued,
       pressPressed: pressQueued,
       switchPressed: switchQueued,
       feintPressed: feintQueued,
+      cameraTogglePressed: cameraToggleQueued,
+      skipPressed: skipQueued,
       shotCharging,
       shotCharge,
       shotReleasedPower,
@@ -105,9 +121,12 @@ export function createInputController(canvas, camera) {
     };
 
     passQueued = false;
+    crossQueued = false;
     pressQueued = false;
     switchQueued = false;
     feintQueued = false;
+    cameraToggleQueued = false;
+    skipQueued = false;
     shotReleasedPower = 0;
     return out;
   }

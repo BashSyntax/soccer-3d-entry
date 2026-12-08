@@ -186,6 +186,7 @@ export function createPlayerRig(teamId, spec) {
     vx: 0,
     vz: 0,
     facing: teamId === 'home' ? Math.PI / 2 : -Math.PI / 2,
+    displayFacing: teamId === 'home' ? Math.PI / 2 : -Math.PI / 2,
     stamina: spec.stamina ?? 100,
     kickTimer: 0,
     tackleTimer: 0,
@@ -239,12 +240,43 @@ export function applyClubKitColors(player, club, pattern = 'sash') {
   player.parts.jerseyMat.needsUpdate = true;
 }
 
+function lerpAngle(current, target, alpha) {
+  let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * alpha;
+}
+
+export function createRefereeRig() {
+  const refSpec = {
+    id: 'ref-1',
+    number: '',
+    name: 'REFEREE',
+    role: 'REF',
+    anchor: [0, -11],
+    skin: '#d9a480',
+    hair: '#201e1c',
+  };
+  const ref = createPlayerRig('home', refSpec);
+  applyClubKitColors(ref, {
+    primaryHex: '#181e27',
+    secondaryHex: '#0d1117',
+    accentHex: '#a3e635',
+    gkHex: '#181e27',
+  }, 'hoop');
+  ref.parts.selectRing.visible = false;
+  ref.parts.staminaArc.visible = false;
+  ref.parts.pressRing.visible = false;
+  ref.parts.targetRing.visible = false;
+  return ref;
+}
+
 export function animatePlayerRig(player, dt, celebrating = false) {
   const speed = Math.hypot(player.vx, player.vz);
   const { body, leftArm, rightArm, leftLeg, rightLeg, selectRing, staminaArc, pressRing, targetRing } = player.parts;
 
+  player.displayFacing = lerpAngle(player.displayFacing ?? player.facing, player.facing, Math.min(1, dt * 13));
   player.mesh.position.set(player.x, 0, player.z);
-  player.mesh.rotation.y = player.facing;
+  player.mesh.rotation.y = player.displayFacing;
 
   selectRing.visible = player.isSelected;
   staminaArc.visible = player.isSelected;

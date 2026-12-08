@@ -9,6 +9,8 @@ import { createMatchEngine } from './match.js';
 import { createHudController } from './hud.js';
 import { createTransferMarket } from './market.js';
 import { createCompetitionManager } from './competitions.js';
+import { createAtmosphereSystem } from './atmosphere.js';
+import { createReplaySystem } from './replay.js';
 
 async function loadShaderText(path) {
   const res = await fetch(path);
@@ -59,6 +61,8 @@ async function bootstrapStrikerDome() {
   ]);
 
   const stadium = buildStadium(scene, { vert, frag });
+  const atmosphere = createAtmosphereSystem(scene, { hemiLight, keyLight, rimLight }, stadium.skyDome);
+  const replay = createReplaySystem(180);
   const ball = createBall(scene);
   const cameraRig = createBroadcastCamera(window.innerWidth / window.innerHeight);
   const audio = createMatchAudio();
@@ -71,7 +75,7 @@ async function bootstrapStrikerDome() {
     refreshAllMenuPanels();
     audio.playWhistle(false);
   });
-  match = createMatchEngine(scene, stadium, ball, audio, cameraRig, market, competitions);
+  match = createMatchEngine(scene, stadium, ball, audio, cameraRig, market, competitions, atmosphere, replay);
   const hud = createHudController();
 
   const settingsOverlay = document.getElementById('settings-overlay');
@@ -114,6 +118,9 @@ async function bootstrapStrikerDome() {
     });
     document.querySelectorAll('[data-pattern]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.pattern === match.state.homeClub.pattern);
+    });
+    document.querySelectorAll('[data-weather]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.weather === atmosphere.getWeatherId());
     });
     const oppWrap = document.getElementById('opponent-picker-wrap');
     if (oppWrap) oppWrap.classList.toggle('hidden', competitions.state.mode !== 'quick');
@@ -233,6 +240,23 @@ async function bootstrapStrikerDome() {
     });
   });
 
+  document.querySelectorAll('[data-weather]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      atmosphere.setWeather(btn.dataset.weather);
+      syncPills();
+    });
+  });
+
+  document.getElementById('btn-skip-replay')?.addEventListener('click', () => {
+    match.skipCinematic();
+  });
+
+  const camBtn = document.getElementById('btn-toggle-cam');
+  camBtn?.addEventListener('click', () => {
+    const mode = cameraRig.toggleCameraMode();
+    camBtn.textContent = `CAM: ${mode === 'dynamic' ? 'DYNAMIC PRO' : 'TELE'}`;
+  });
+
   document.querySelectorAll('[data-diff]').forEach((btn) => {
     btn.addEventListener('click', () => {
       match.setDifficulty(btn.dataset.diff);
@@ -295,6 +319,12 @@ async function bootstrapStrikerDome() {
     settingsOpen = true;
     settingsOverlay?.classList.remove('hidden');
     syncPills();
+    hud.renderInMatchSubs(match.bench, (benchIdx) => {
+      match.swapStarterWithBench(match.state.controlledId, benchIdx);
+      settingsOpen = false;
+      settingsOverlay?.classList.add('hidden');
+      refreshAllMenuPanels();
+    });
   });
   document.getElementById('btn-close-settings')?.addEventListener('click', () => {
     settingsOpen = false;
@@ -343,6 +373,8 @@ async function bootstrapStrikerDome() {
     match,
     market,
     competitions,
+    atmosphere,
+    replay,
     ball,
     stadium,
     cameraRig,
@@ -372,12 +404,13 @@ async function bootstrapStrikerDome() {
       if (!settingsOpen) {
         match.step(PHYSICS.fixedDt, latestInput);
         stadium.updateStadium(PHYSICS.fixedDt, elapsed);
-        cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball);
+        atmosphere.updateAtmosphere(PHYSICS.fixedDt);
+        cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball, match.players);
       }
       accumulator -= PHYSICS.fixedDt;
     }
 
-    hud.updateHud(match.state, match.players, ball, latestInput, market.state, competitions);
+    hud.updateHud(match.state, match.players, ball, latestInput, market.state, competitions, atmosphere, cameraRig.camera);
     renderer.render(scene, cameraRig.camera);
   }
 

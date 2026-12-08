@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { CLUB_BADGES, MATCH, NATIONS, PITCH } from './config.js';
 
 export function createHudController() {
@@ -72,8 +73,17 @@ export function createHudController() {
     benchList: document.getElementById('bench-list'),
     cupBracketList: document.getElementById('cup-bracket-list'),
     leagueTableBody: document.getElementById('league-table-body'),
+    playerNameplate: document.getElementById('player-nameplate'),
+    nameplateText: document.getElementById('nameplate-text'),
+    replayBug: document.getElementById('replay-bug'),
+    paToast: document.getElementById('pa-toast'),
+    paKicker: document.getElementById('pa-kicker'),
+    paMessage: document.getElementById('pa-message'),
+    inmatchSubRow: document.getElementById('inmatch-sub-row'),
     radarCanvas: document.getElementById('tactical-radar'),
   };
+
+  const projVec = new THREE.Vector3();
 
   const radarCtx = el.radarCanvas.getContext('2d');
 
@@ -267,7 +277,7 @@ export function createHudController() {
     }
   }
 
-  function updateHud(matchState, players, ball, input, marketState, competitions) {
+  function updateHud(matchState, players, ball, input, marketState, competitions, atmosphere = null, camera = null) {
     const onMenu = matchState.phase === 'TITLE';
     el.titleOverlay.classList.toggle('hidden', !onMenu);
     el.matchHudLayer.classList.toggle('hidden', onMenu);
@@ -403,9 +413,54 @@ export function createHudController() {
       }
     }
 
+    if (el.replayBug) {
+      el.replayBug.classList.toggle('hidden', matchState.phase !== 'GOAL_REPLAY');
+    }
+
+    const activePa = atmosphere?.getActiveAnnouncement?.();
+    if (el.paToast) {
+      if (activePa && !onMenu && matchState.phase !== 'FULLTIME') {
+        el.paToast.classList.remove('hidden');
+        el.paKicker.textContent = activePa.kicker;
+        el.paMessage.textContent = activePa.message;
+      } else {
+        el.paToast.classList.add('hidden');
+      }
+    }
+
+    if (el.playerNameplate && active && camera && matchState.phase === 'PLAYING') {
+      projVec.set(active.x, 2.85, active.z);
+      projVec.project(camera);
+      if (projVec.z < 1) {
+        const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+        const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+        el.playerNameplate.style.left = `${Math.round(sx)}px`;
+        el.playerNameplate.style.top = `${Math.round(sy)}px`;
+        el.nameplateText.textContent = `#${active.number} ${active.name}`;
+        el.playerNameplate.classList.remove('hidden');
+      } else {
+        el.playerNameplate.classList.add('hidden');
+      }
+    } else if (el.playerNameplate) {
+      el.playerNameplate.classList.add('hidden');
+    }
+
     if (!onMenu) {
       renderTacticalRadar(players, ball, home.primaryHex, opp.primaryHex);
     }
+  }
+
+  function renderInMatchSubs(bench, onSub) {
+    if (!el.inmatchSubRow) return;
+    el.inmatchSubRow.innerHTML = '';
+    bench.slice(0, 3).forEach((sub, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'choice-pill';
+      btn.textContent = `▲ #${sub.number} ${sub.name} (${sub.role} ${sub.ovr})`;
+      btn.addEventListener('click', () => onSub(idx));
+      el.inmatchSubRow.appendChild(btn);
+    });
   }
 
   return {
@@ -413,5 +468,6 @@ export function createHudController() {
     renderTransferList,
     renderSquadPanel,
     renderCompetitionsPanel,
+    renderInMatchSubs,
   };
 }

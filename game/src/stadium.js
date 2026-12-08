@@ -141,8 +141,10 @@ function createFloodlightTower(x, z) {
 export function buildStadium(scene, shaders) {
   const rng = createSeededRng(20261208);
 
+  let skyDome = null;
   if (shaders?.vert && shaders?.frag) {
-    scene.add(createSkyDome(shaders.vert, shaders.frag));
+    skyDome = createSkyDome(shaders.vert, shaders.frag);
+    scene.add(skyDome);
   }
 
   // Outer stadium dark-emerald turf apron
@@ -509,6 +511,7 @@ export function buildStadium(scene, shaders) {
   }
 
   return {
+    skyDome,
     updateStadium,
     triggerGoalCelebration,
     setPassLane,
