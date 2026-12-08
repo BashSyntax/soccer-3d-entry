@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Striker Dome 3D — Original 3D Tactical Soccer</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport-root">
+    <canvas id="stadium-canvas"></canvas>
+
+    <!-- Broadcast Scoreboard Top Center -->
+    <header id="scoreboard-bar" class="hud-panel">
+      <div class="team-pill home-pill">
+        <img id="home-portrait" class="captain-avatar" src="./assets/solaris-captain.png" alt="Solaris FC Captain" />
+        <div class="team-meta">
+          <span class="team-tag">SOL</span>
+          <span class="team-full">SOLARIS FC</span>
+        </div>
+        <div class="kit-swatch home-swatch"></div>
+      </div>
+
+      <div class="score-center">
+        <div class="score-digits">
+          <span id="score-home" class="score-num">0</span>
+          <span class="score-sep">:</span>
+          <span id="score-away" class="score-num">0</span>
+        </div>
+        <div class="clock-row">
+          <span id="match-half" class="half-badge">1ST</span>
+          <span id="match-clock" class="clock-text">00:00</span>
+        </div>
+      </div>
+
+      <div class="team-pill away-pill">
+        <div class="kit-swatch away-swatch"></div>
+        <div class="team-meta away-meta">
+          <span class="team-tag">AUR</span>
+          <span class="team-full">AURORA UTD</span>
+        </div>
+        <img id="away-portrait" class="captain-avatar" src="./assets/aurora-captain.png" alt="Aurora United Captain" />
+      </div>
+    </header>
+
+    <!-- Dynamic Match Event / Goal Banner -->
+    <section id="event-banner" class="event-banner hidden" aria-live="polite">
+      <div class="event-kicker" id="event-kicker">STRIKER DOME LIVE</div>
+      <div class="event-title" id="event-title">GOAL!</div>
+      <div class="event-sub" id="event-sub">K. VARGAS #10 — TOP CORNER</div>
+    </section>
+
+    <!-- Bottom-Left Active Player Card & Stamina / Power Meters -->
+    <aside id="player-hud" class="hud-panel player-card">
+      <div class="player-card-top">
+        <span id="active-jersey" class="jersey-badge">#10</span>
+        <div class="player-identity">
+          <div id="active-name" class="player-name">K. VARGAS</div>
+          <div id="active-role" class="player-role">STRIKER • IN POSSESSION</div>
+        </div>
+        <span id="press-badge" class="tactic-badge">PRESS READY</span>
+      </div>
+      <div class="meter-row">
+        <span class="meter-label">STAMINA</span>
+        <div class="meter-track">
+          <div id="stamina-fill" class="meter-fill stamina-fill"></div>
+        </div>
+      </div>
+      <div class="meter-row">
+        <span class="meter-label">SHOT LIFT</span>
+        <div class="meter-track">
+          <div id="power-fill" class="meter-fill power-fill"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Bottom-Center Tactical Mini-Pitch Radar -->
+    <aside id="radar-panel" class="hud-panel radar-box">
+      <canvas id="tactical-radar" width="210" height="134"></canvas>
+    </aside>
+
+    <!-- Bottom-Right Controls Strip -->
+    <aside id="controls-hud" class="hud-panel controls-card">
+      <div class="ctrl-item"><kbd>WASD</kbd> Move</div>
+      <div class="ctrl-item"><kbd>SHIFT</kbd> Sprint</div>
+      <div class="ctrl-item"><kbd>LMB / J</kbd> Pass / Switch</div>
+      <div class="ctrl-item"><kbd>RMB / K</kbd> Rising Shot</div>
+      <div class="ctrl-item"><kbd>E / L</kbd> Press / Tackle</div>
+    </aside>
+
+    <!-- Start / Title Overlay (Over Live 3D Stadium) -->
+    <div id="title-overlay" class="modal-backdrop">
+      <div class="modal-card title-card">
+        <div class="modal-kicker">ORIGINAL 3D TACTICAL SOCCER</div>
+        <h1 class="game-title">STRIKER DOME <span class="accent-gold">3D</span></h1>
+        <p class="game-tagline">
+          Shape fluid passing moves, trigger coordinated pressing, manage stamina, and bend rising shots into the top corner under stadium floodlights.
+        </p>
+        <div class="matchup-preview">
+          <div class="club-preview">
+            <img class="preview-portrait" src="./assets/solaris-captain.png" alt="Solaris FC" />
+            <div class="club-name home-text">SOLARIS FC</div>
+            <div class="club-sub">YOU • AMBER &amp; OBSIDIAN</div>
+          </div>
+          <div class="vs-pill">VS</div>
+          <div class="club-preview">
+            <img class="preview-portrait" src="./assets/aurora-captain.png" alt="Aurora United" />
+            <div class="club-name away-text">AURORA UTD</div>
+            <div class="club-sub">AI • GLACIER CYAN</div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-kickoff" class="primary-btn" type="button">KICK OFF MATCH</button>
+          <button id="btn-sound" class="secondary-btn" type="button">AUDIO: ON</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full-Time Match Summary Overlay -->
+    <div id="fulltime-overlay" class="modal-backdrop hidden">
+      <div class="modal-card fulltime-card">
+        <div class="modal-kicker">FULL TIME • MATCH COMPLETE</div>
+        <h2 id="ft-headline" class="ft-headline">SOLARIS FC VICTORY</h2>
+        <div class="ft-scoreline">
+          <div class="ft-team">
+            <img class="ft-avatar" src="./assets/solaris-captain.png" alt="Solaris FC" />
+            <span class="home-text">SOLARIS FC</span>
+          </div>
+          <div id="ft-score" class="ft-score-big">2 : 1</div>
+          <div class="ft-team">
+            <span class="away-text">AURORA UTD</span>
+            <img class="ft-avatar" src="./assets/aurora-captain.png" alt="Aurora United" />
+          </div>
+        </div>
+        <div class="stats-grid" id="ft-stats-grid">
+          <div class="stat-row"><span id="stat-poss-home">56%</span><span class="stat-name">POSSESSION</span><span id="stat-poss-away">44%</span></div>
+          <div class="stat-row"><span id="stat-shots-home">8</span><span class="stat-name">SHOTS (ON TARGET)</span><span id="stat-shots-away">5</span></div>
+          <div class="stat-row"><span id="stat-pass-home">24</span><span class="stat-name">PASSES COMPLETED</span><span id="stat-pass-away">19</span></div>
+          <div class="stat-row"><span id="stat-tackle-home">6</span><span class="stat-name">PRESS INTERCEPTIONS</span><span id="stat-tackle-away">4</span></div>
+        </div>
+        <div class="motm-strip" id="ft-motm">MAN OF THE MATCH: K. VARGAS (#10 SOLARIS FC)</div>
+        <div class="modal-actions">
+          <button id="btn-rematch" class="primary-btn" type="button">PLAY REMATCH</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
