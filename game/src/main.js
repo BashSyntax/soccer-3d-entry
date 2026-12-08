@@ -7,6 +7,7 @@ import { createMatchAudio } from './audio.js';
 import { createInputController } from './input.js';
 import { createMatchEngine } from './match.js';
 import { createHudController } from './hud.js';
+import { createTransferMarket } from './market.js';
 
 async function loadShaderText(path) {
   const res = await fetch(path);
@@ -62,16 +63,98 @@ async function bootstrapStrikerDome() {
   const cameraRig = createBroadcastCamera(window.innerWidth / window.innerHeight);
   const audio = createMatchAudio();
   const inputController = createInputController(canvas, cameraRig.camera);
-  const match = createMatchEngine(scene, stadium, ball, audio, cameraRig);
+  let match = null;
+  const market = createTransferMarket((signedSpec) => {
+    match?.applySignedPlayer(signedSpec);
+    audio.playWhistle(false);
+  });
+  match = createMatchEngine(scene, stadium, ball, audio, cameraRig, market);
   const hud = createHudController();
+
+  const marketOverlay = document.getElementById('market-overlay');
+  const settingsOverlay = document.getElementById('settings-overlay');
+  let marketOpen = false;
+  let settingsOpen = false;
+
+  function syncChoicePills() {
+    document.querySelectorAll('[data-diff]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.diff === match.state.difficultyId);
+    });
+    document.querySelectorAll('[data-form]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.form === match.state.formationId);
+    });
+  }
+
+  function refreshTransfers() {
+    hud.renderTransferList(market.state, (id) => {
+      market.buyTransferPlayer(id);
+      refreshTransfers();
+    });
+  }
+
+  function setMarketOpen(open) {
+    marketOpen = open;
+    marketOverlay?.classList.toggle('hidden', !open);
+    if (open) refreshTransfers();
+  }
+
+  function setSettingsOpen(open) {
+    settingsOpen = open;
+    settingsOverlay?.classList.toggle('hidden', !open);
+    if (open) syncChoicePills();
+  }
+
+  document.querySelectorAll('[data-diff]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      match.setDifficulty(btn.dataset.diff);
+      syncChoicePills();
+    });
+  });
+  document.querySelectorAll('[data-form]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      match.setFormation(btn.dataset.form);
+      syncChoicePills();
+    });
+  });
 
   // Wire UI buttons
   document.getElementById('btn-kickoff')?.addEventListener('click', () => {
+    setMarketOpen(false);
+    setSettingsOpen(false);
     match.startNewMatch();
   });
   document.getElementById('btn-rematch')?.addEventListener('click', () => {
+    setMarketOpen(false);
     match.startNewMatch();
   });
+  document.getElementById('btn-open-market')?.addEventListener('click', () => setMarketOpen(true));
+  document.getElementById('btn-title-market')?.addEventListener('click', () => setMarketOpen(true));
+  document.getElementById('btn-ft-market')?.addEventListener('click', () => setMarketOpen(true));
+  document.getElementById('btn-close-market')?.addEventListener('click', () => setMarketOpen(false));
+  document.getElementById('btn-open-settings')?.addEventListener('click', () => setSettingsOpen(true));
+  document.getElementById('btn-close-settings')?.addEventListener('click', () => setSettingsOpen(false));
+
+  const tabTransfers = document.getElementById('tab-transfers');
+  const tabAuction = document.getElementById('tab-auction');
+  const paneTransfers = document.getElementById('pane-transfers');
+  const paneAuction = document.getElementById('pane-auction');
+  tabTransfers?.addEventListener('click', () => {
+    tabTransfers.classList.add('active');
+    tabAuction?.classList.remove('active');
+    paneTransfers?.classList.remove('hidden');
+    paneAuction?.classList.add('hidden');
+  });
+  tabAuction?.addEventListener('click', () => {
+    tabAuction.classList.add('active');
+    tabTransfers?.classList.remove('active');
+    paneAuction?.classList.remove('hidden');
+    paneTransfers?.classList.add('hidden');
+  });
+
+  document.getElementById('btn-bid-half')?.addEventListener('click', () => market.placeAuctionBid(0.5));
+  document.getElementById('btn-bid-one')?.addEventListener('click', () => market.placeAuctionBid(1.0));
+  document.getElementById('btn-next-lot')?.addEventListener('click', () => market.nextAuctionLot());
+
   const soundBtn = document.getElementById('btn-sound');
   soundBtn?.addEventListener('click', () => {
     audio.setEnabled(!audio.isEnabled());
@@ -89,12 +172,15 @@ async function bootstrapStrikerDome() {
   // Expose clean debug / playtest handle for live verification
   window.__STRIKER_DOME__ = {
     match,
+    market,
     ball,
     stadium,
     cameraRig,
     hud,
     renderer,
     scene,
+    setMarketOpen,
+    setSettingsOpen,
   };
 
   let lastTime = performance.now();
@@ -108,16 +194,20 @@ async function bootstrapStrikerDome() {
     accumulator += dt;
 
     let latestInput = null;
+    const pausedByModal = marketOpen || settingsOpen;
     while (accumulator >= PHYSICS.fixedDt) {
       latestInput = inputController.sample(PHYSICS.fixedDt);
       elapsed += PHYSICS.fixedDt;
-      match.step(PHYSICS.fixedDt, latestInput);
-      stadium.updateStadium(PHYSICS.fixedDt, elapsed);
-      cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball);
+      market.stepAuction(PHYSICS.fixedDt, marketOpen);
+      if (!pausedByModal) {
+        match.step(PHYSICS.fixedDt, latestInput);
+        stadium.updateStadium(PHYSICS.fixedDt, elapsed);
+        cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball);
+      }
       accumulator -= PHYSICS.fixedDt;
     }
 
-    hud.updateHud(match.state, match.players, ball, latestInput);
+    hud.updateHud(match.state, match.players, ball, latestInput, market.state);
     renderer.render(scene, cameraRig.camera);
   }
 

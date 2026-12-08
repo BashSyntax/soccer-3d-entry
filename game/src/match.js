@@ -1,9 +1,9 @@
-import { MATCH, PHYSICS, PITCH, TEAMS } from './config.js';
-import { animatePlayerRig, createPlayerRig } from './players.js';
+import { DIFFICULTIES, FORMATIONS, MATCH, PHYSICS, PITCH, TEAMS } from './config.js';
+import { animatePlayerRig, applyPlayerUpgrade, createPlayerRig } from './players.js';
 import { kickBall, resetBallToCenter, stepBallPhysics } from './ball.js';
 import { clampToPitch, findBestPassTarget, movePlayerToward, updateTeamTactics } from './tactics.js';
 
-export function createMatchEngine(scene, stadium, ball, audio, cameraRig) {
+export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market = null) {
   const players = [];
   for (const teamId of ['home', 'away']) {
     for (const spec of TEAMS[teamId].roster) {
@@ -15,6 +15,8 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig) {
 
   const state = {
     phase: 'TITLE',
+    difficultyId: 'pro',
+    formationId: 'balanced',
     half: 1,
     clockSeconds: 0,
     phaseTimer: 0,
@@ -23,6 +25,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig) {
     lastGoalTeam: null,
     lastGoalSide: null,
     lastGoalScorer: '',
+    lastRewardText: '',
     banner: { visible: false, kicker: '', title: '', sub: '', away: false },
     stats: {
       possessionTicks: { home: 1, away: 1 },
@@ -33,6 +36,35 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig) {
     },
     stealCooldown: 0,
   };
+
+  function getDifficulty() {
+    return DIFFICULTIES[state.difficultyId] ?? DIFFICULTIES.pro;
+  }
+
+  function setDifficulty(id) {
+    if (DIFFICULTIES[id]) state.difficultyId = id;
+  }
+
+  function setFormation(id) {
+    const form = FORMATIONS[id];
+    if (!form) return;
+    state.formationId = id;
+    const homePlayers = players.filter((p) => p.teamId === 'home');
+    homePlayers.forEach((p, idx) => {
+      const off = form.homeOffsets[idx];
+      if (off) {
+        p.anchor.x = off[0];
+        p.anchor.z = off[1];
+      }
+    });
+  }
+
+  function applySignedPlayer(spec) {
+    const target = players.find((p) => p.id === spec.slotId);
+    if (target) {
+      applyPlayerUpgrade(target, spec);
+    }
+  }
 
   function placePlayersForKickoff(kickoffTeam = 'home') {
     for (const p of players) {
@@ -123,18 +155,33 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig) {
     }
   }
 
+  function computeSmartShotTarget(shooter, input) {
+    const goalX = PITCH.halfLength;
+    const awayGk = players.find((p) => p.id === 'a-gk');
+    const openCornerZ = awayGk && awayGk.z >= 0 ? -4.3 : 4.3;
+    const userAimZ = Math.abs(input.moveZ) > 0.15
+      ? input.moveZ * 4.5
+      : Math.max(-4.6, Math.min(4.6, input.pointerWorld.z * 0.42));
+    const assist = getDifficulty().shotAssist;
+    const targetZ = userAimZ * (1 - assist * 0.55) + openCornerZ * (assist * 0.55);
+    return { x: goalX, z: Math.max(-4.6, Math.min(4.6, targetZ)) };
+  }
+
   function executeRisingShot(shooter, targetX, targetZ, power01) {
-    const p = Math.max(0.2, Math.min(1, power01));
+    const p = Math.max(0.24, Math.min(1, power01));
     const dx = targetX - shooter.x;
     const dz = targetZ - shooter.z;
-    const speed = PHYSICS.shotMinSpeed + (PHYSICS.shotMaxSpeed - PHYSICS.shotMinSpeed) * p;
+    const shotStatBoost = 0.92 + ((shooter.shot ?? 84) - 80) * 0.011;
+    const speed = (PHYSICS.shotMinSpeed + (PHYSICS.shotMaxSpeed - PHYSICS.shotMinSpeed) * p) * shotStatBoost;
+    // Calibrated rising arc: soars cleanly into upper corner without sailing over the 3.8m crossbar
     const lift = PHYSICS.shotMinLift + (PHYSICS.shotMaxLift - PHYSICS.shotMinLift) * p;
-    const spin = (shooter.z > 0 ? -1 : 1) * (1.2 + p * 2.1);
+    const spin = (shooter.z > 0 ? -1 : 1) * (1.0 + p * 1.9);
 
     kickBall(ball, dx, dz, speed, lift, spin, shooter.teamId, shooter.id);
     shooter.kickTimer = 0.28;
     state.stealCooldown = 0.28;
     state.stats.shots[shooter.teamId] += 1;
+    stadium.setShotArc(null, 0, 0, 0);
     audio.playKick(0.75 + p * 0.25);
     cameraRig.triggerShake(0.25 + p * 0.25);
   }
@@ -153,6 +200,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig) {
     const scorerLabel = scorer ? `${scorer.name} #${scorer.number}` : TEAMS[scoringTeam].name;
     state.lastGoalScorer = scorerLabel;
     state.stats.scorers.push({ team: scoringTeam, player: scorerLabel });
+    if (scoringTeam === 'home') {
+      market?.earnReward(1.0, `Goal bonus (${scorerLabel})`);
+    }
 
     state.banner = {
       visible: true,
@@ -223,11 +273,18 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig) {
       }
     }
 
+    // Show 3D parabolic rising-shot preview arc while charging shot
+    if (hasBall && input.shotCharging) {
+      const aim = computeSmartShotTarget(controlled, input);
+      stadium.setShotArc(controlled, aim.x, aim.z, input.shotCharge);
+    } else {
+      stadium.setShotArc(null, 0, 0, 0);
+    }
+
     // Rising Power Shot on RMB / K release
     if (input.shotReleasedPower > 0 && hasBall) {
-      const goalX = PITCH.halfLength;
-      const aimGoalZ = Math.max(-4.4, Math.min(4.4, input.pointerWorld.z * 0.35 + input.moveZ * 3.6));
-      executeRisingShot(controlled, goalX, aimGoalZ, input.shotReleasedPower);
+      const aim = computeSmartShotTarget(controlled, input);
+      executeRisingShot(controlled, aim.x, aim.z, input.shotReleasedPower);
     }
 
     // Press / Tackle lunge on E / L
@@ -255,8 +312,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig) {
       },
     };
 
-    updateTeamTactics(players, 'home', ball, controlled.id, input.pressingHeld, dt, aiActions);
-    updateTeamTactics(players, 'away', ball, null, false, dt, aiActions);
+    const diff = getDifficulty();
+    updateTeamTactics(players, 'home', ball, controlled.id, input.pressingHeld, dt, diff, aiActions);
+    updateTeamTactics(players, 'away', ball, null, false, dt, diff, aiActions);
 
     // Ball pickup, dribble, & pressing interception resolution
     if (ball.ownerId) {
@@ -276,7 +334,8 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig) {
           for (const opp of players) {
             if (opp.teamId === owner.teamId) continue;
             const d = Math.hypot(opp.x - ball.x, opp.z - ball.z);
-            const reach = opp.tackleTimer > 0 ? 1.75 : 1.18;
+            const baseReach = opp.teamId === 'away' ? diff.stealReach : 1.24;
+            const reach = opp.tackleTimer > 0 ? 1.75 : baseReach;
             if (d < reach) {
               ball.ownerId = opp.id;
               ball.lastTouchTeam = opp.teamId;
@@ -389,6 +448,16 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig) {
       } else if (state.half === 2 && state.clockSeconds >= MATCH.halfDurationSeconds * 2) {
         state.phase = 'FULLTIME';
         state.banner.visible = false;
+        if (state.score.home > state.score.away) {
+          market?.earnReward(3.5, 'Match Victory Bonus');
+          state.lastRewardText = '+$3.5M VICTORY TRANSFER BONUS EARNED';
+        } else if (state.score.home === state.score.away) {
+          market?.earnReward(1.5, 'Draw Bonus');
+          state.lastRewardText = '+$1.5M DRAW TRANSFER BONUS EARNED';
+        } else {
+          market?.earnReward(0.8, 'Match Appearance Bonus');
+          state.lastRewardText = '+$0.8M MATCH BONUS EARNED';
+        }
         audio.playWhistle(true);
       }
     } else if (state.phase === 'GOAL_CELEBRATION') {
@@ -435,5 +504,8 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig) {
     executeRisingShot,
     handleGoal,
     placePlayersForKickoff,
+    setDifficulty,
+    setFormation,
+    applySignedPlayer,
   };
 }

@@ -175,6 +175,10 @@ export function createPlayerRig(teamId, spec) {
     number: spec.number,
     name: spec.name,
     role: spec.role,
+    ovr: spec.ovr ?? 84,
+    pace: spec.pace ?? 84,
+    shot: spec.shot ?? 82,
+    pass: spec.pass ?? 82,
     anchor: { x: spec.anchor[0], z: spec.anchor[1] },
     x: spec.anchor[0],
     z: spec.anchor[1],
@@ -186,13 +190,35 @@ export function createPlayerRig(teamId, spec) {
     tackleTimer: 0,
     diveTimer: 0,
     diveDir: 0,
+    gkReactTimer: 0,
     runCycle: 0,
     isSelected: false,
     isPassTarget: false,
     isPressing: false,
     mesh: root,
-    parts: { body, leftArm, rightArm, leftLeg, rightLeg, selectRing, staminaArc, pressRing, targetRing },
+    parts: { body, torso, jerseyMat, leftArm, rightArm, leftLeg, rightLeg, selectRing, staminaArc, pressRing, targetRing },
   };
+}
+
+export function applyPlayerUpgrade(player, spec) {
+  const team = TEAMS[player.teamId];
+  const isGK = player.role === 'GK';
+  player.number = spec.number;
+  player.name = spec.name;
+  player.ovr = spec.ovr;
+  player.pace = spec.pace;
+  player.shot = spec.shot;
+  player.pass = spec.pass;
+
+  const newTex = createJerseyTexture(
+    isGK ? team.gkHex : team.primaryHex,
+    team.secondaryHex,
+    team.accentHex,
+    spec.number,
+  );
+  player.parts.jerseyMat.map?.dispose?.();
+  player.parts.jerseyMat.map = newTex;
+  player.parts.jerseyMat.needsUpdate = true;
 }
 
 export function animatePlayerRig(player, dt, celebrating = false) {

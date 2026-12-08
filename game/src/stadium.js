@@ -263,6 +263,18 @@ export function buildStadium(scene, shaders) {
   passLine.visible = false;
   scene.add(passLine);
 
+  // 3D Parabolic Rising-Shot Aim Preview Arc (visible while charging shot)
+  const shotArcPoints = Array.from({ length: 16 }, () => new THREE.Vector3(0, 0.1, 0));
+  const shotArcGeo = new THREE.BufferGeometry().setFromPoints(shotArcPoints);
+  const shotArcMat = new THREE.LineBasicMaterial({
+    color: '#ffca3a',
+    transparent: true,
+    opacity: 0.92,
+  });
+  const shotArcLine = new THREE.Line(shotArcGeo, shotArcMat);
+  shotArcLine.visible = false;
+  scene.add(shotArcLine);
+
   // Team technical dugouts on the north touchline
   const dugoutMat = new THREE.MeshStandardMaterial({ color: '#1b2b3d', roughness: 0.5, metalness: 0.3 });
   for (const dx of [-13, 13]) {
@@ -478,9 +490,28 @@ export function buildStadium(scene, shaders) {
     passLine.visible = true;
   }
 
+  function setShotArc(shooter, targetX, targetZ, power01) {
+    if (!shooter || power01 <= 0.02) {
+      shotArcLine.visible = false;
+      return;
+    }
+    const pos = shotArcGeo.attributes.position;
+    const peakH = 1.2 + power01 * 2.1;
+    for (let i = 0; i < 16; i++) {
+      const t = i / 15;
+      const x = shooter.x + (targetX - shooter.x) * t;
+      const z = shooter.z + (targetZ - shooter.z) * t;
+      const y = 0.42 + Math.sin(t * Math.PI * 0.85) * peakH;
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate = true;
+    shotArcLine.visible = true;
+  }
+
   return {
     updateStadium,
     triggerGoalCelebration,
     setPassLane,
+    setShotArc,
   };
 }

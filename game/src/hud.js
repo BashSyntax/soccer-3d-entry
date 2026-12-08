@@ -29,6 +29,20 @@ export function createHudController() {
     statTackleHome: document.getElementById('stat-tackle-home'),
     statTackleAway: document.getElementById('stat-tackle-away'),
     ftMotm: document.getElementById('ft-motm'),
+    ftReward: document.getElementById('ft-reward'),
+    hudDiffBadge: document.getElementById('hud-diff-badge'),
+    hudBudget: document.getElementById('hud-budget'),
+    marketBudgetVal: document.getElementById('market-budget-val'),
+    transferList: document.getElementById('transfer-list'),
+    aucOvr: document.getElementById('auc-ovr'),
+    aucRole: document.getElementById('auc-role'),
+    aucTimer: document.getElementById('auc-timer'),
+    aucName: document.getElementById('auc-name'),
+    aucTrait: document.getElementById('auc-trait'),
+    aucStats: document.getElementById('auc-stats'),
+    aucBid: document.getElementById('auc-bid'),
+    aucBidder: document.getElementById('auc-bidder'),
+    marketLog: document.getElementById('market-log'),
     radarCanvas: document.getElementById('tactical-radar'),
   };
 
@@ -112,9 +126,12 @@ export function createHudController() {
     ctx.stroke();
   }
 
-  function updateHud(matchState, players, ball, input) {
+  function updateHud(matchState, players, ball, input, marketState = null) {
     el.scoreHome.textContent = String(matchState.score.home);
     el.scoreAway.textContent = String(matchState.score.away);
+    if (el.hudDiffBadge) el.hudDiffBadge.textContent = (matchState.difficultyId ?? 'pro').toUpperCase();
+    if (el.hudBudget && marketState) el.hudBudget.textContent = `$${marketState.budget.toFixed(1)}M`;
+    if (el.marketBudgetVal && marketState) el.marketBudgetVal.textContent = `$${marketState.budget.toFixed(1)}M`;
     el.matchHalf.textContent = matchState.phase === 'FULLTIME'
       ? 'FT'
       : (matchState.half === 1 ? '1ST' : '2ND');
@@ -169,10 +186,52 @@ export function createHudController() {
       el.statTackleAway.textContent = String(matchState.stats.interceptions.away);
       const topScorer = matchState.stats.scorers[0]?.player ?? 'K. VARGAS #10';
       el.ftMotm.textContent = `MAN OF THE MATCH: ${topScorer}`;
+      if (el.ftReward) {
+        el.ftReward.textContent = matchState.lastRewardText || '+$3.5M VICTORY TRANSFER BONUS EARNED';
+      }
+    }
+
+    if (marketState?.auction && el.aucName) {
+      const a = marketState.auction;
+      el.aucOvr.textContent = `${a.ovr} OVR`;
+      el.aucRole.textContent = `${a.role} • #${a.number}`;
+      el.aucTimer.textContent = a.status === 'LIVE' ? `${a.timeLeft.toFixed(1)}s` : a.status;
+      el.aucName.textContent = a.name;
+      el.aucTrait.textContent = a.trait;
+      el.aucStats.textContent = `PACE ${a.pace} • SHOT ${a.shot} • PASS ${a.pass}`;
+      el.aucBid.textContent = `$${a.currentBid.toFixed(1)}M`;
+      el.aucBidder.textContent = a.highestBidder;
+      if (el.marketLog && marketState.log.length > 0) {
+        el.marketLog.textContent = marketState.log[0];
+      }
     }
 
     renderTacticalRadar(players, ball);
   }
 
-  return { updateHud };
+  function renderTransferList(marketState, onBuy) {
+    if (!el.transferList) return;
+    el.transferList.innerHTML = '';
+    for (const item of marketState.transfers) {
+      const row = document.createElement('div');
+      row.className = 'transfer-row';
+      const canBuy = !item.owned && marketState.budget >= item.price;
+      row.innerHTML = `
+        <div class="tr-info">
+          <span class="ovr-badge">${item.ovr}</span>
+          <div>
+            <div class="tr-name">${item.name} <span class="tr-meta">#${item.number} ${item.role} • ${item.trait}</span></div>
+            <div class="tr-meta">PACE ${item.pace} • SHOT ${item.shot} • PASS ${item.pass}</div>
+          </div>
+        </div>
+        <button class="buy-btn" type="button" ${canBuy ? '' : 'disabled'}>
+          ${item.owned ? 'SIGNED' : `SIGN $${item.price.toFixed(1)}M`}
+        </button>
+      `;
+      row.querySelector('.buy-btn')?.addEventListener('click', () => onBuy(item.id));
+      el.transferList.appendChild(row);
+    }
+  }
+
+  return { updateHud, renderTransferList };
 }

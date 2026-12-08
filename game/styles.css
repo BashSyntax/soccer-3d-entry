@@ -570,3 +570,323 @@ kbd {
 .hidden {
   display: none !important;
 }
+
+/* Top-Right Club Budget & Quick Hub Bar */
+.club-bar {
+  top: 14px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  z-index: 22;
+}
+
+.pill-chip {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 7px;
+  letter-spacing: 0.08em;
+}
+
+.diff-chip {
+  background: rgba(66, 232, 255, 0.16);
+  color: #6ceeff;
+  border: 1px solid rgba(66, 232, 255, 0.35);
+}
+
+.budget-chip {
+  background: rgba(94, 242, 168, 0.16);
+  color: #70f7b3;
+  border: 1px solid rgba(94, 242, 168, 0.35);
+}
+
+.mini-hud-btn {
+  cursor: pointer;
+  background: rgba(255, 202, 58, 0.18);
+  color: #ffe07d;
+  border: 1px solid rgba(255, 202, 58, 0.42);
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.mini-hud-btn:hover {
+  background: rgba(255, 202, 58, 0.32);
+}
+
+/* Difficulty & Formation Pills */
+.settings-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-bottom: 18px;
+}
+
+.setting-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.setting-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: rgba(215, 232, 248, 0.72);
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.choice-pill {
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.07);
+  color: #d6e6f5;
+  padding: 6px 13px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.choice-pill.active {
+  background: linear-gradient(135deg, #ffca3a, #e8890c);
+  color: #0b131e;
+  border-color: #ffe27a;
+}
+
+.reward-strip {
+  font-size: 12px;
+  font-weight: 800;
+  color: #6df7b0;
+  letter-spacing: 0.08em;
+  margin-bottom: 14px;
+}
+
+/* Transfer Market & Live Auction Modal */
+.market-card {
+  width: min(740px, 94vw);
+  text-align: left;
+}
+
+.market-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.market-title {
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
+.market-budget-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(94, 242, 168, 0.12);
+  border: 1px solid rgba(94, 242, 168, 0.35);
+}
+
+.budget-caption {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #9ff7c9;
+}
+
+.budget-amount {
+  font-size: 20px;
+  font-weight: 900;
+  color: #5ef2a8;
+}
+
+.market-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.tab-btn {
+  flex: 1;
+  cursor: pointer;
+  padding: 9px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #c8dced;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.tab-btn.active {
+  background: rgba(255, 202, 58, 0.2);
+  border-color: #ffca3a;
+  color: #ffe27a;
+}
+
+.transfer-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 270px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.transfer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tr-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ovr-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #ffca3a, #e8890c);
+  color: #0b131e;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.tr-name {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.tr-meta {
+  font-size: 11px;
+  color: rgba(215, 232, 248, 0.74);
+}
+
+.buy-btn {
+  cursor: pointer;
+  border: none;
+  border-radius: 8px;
+  padding: 7px 14px;
+  background: #27d17f;
+  color: #071910;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.buy-btn:disabled {
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.55);
+  cursor: default;
+}
+
+.auction-stage {
+  padding: 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(255, 202, 58, 0.11), rgba(41, 211, 242, 0.08));
+  border: 1px solid rgba(255, 202, 58, 0.35);
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.auction-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.role-chip {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #d6e7f7;
+}
+
+.auc-timer {
+  font-size: 20px;
+  font-weight: 900;
+  color: #ff7a6b;
+  font-variant-numeric: tabular-nums;
+}
+
+.auc-name {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.auc-trait {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffe07d;
+  margin-bottom: 4px;
+}
+
+.auc-stats {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9eefff;
+  margin-bottom: 12px;
+}
+
+.auc-bid-bar {
+  display: flex;
+  justify-content: space-around;
+  padding: 10px;
+  border-radius: 9px;
+  background: rgba(6, 13, 22, 0.65);
+  margin-bottom: 14px;
+}
+
+.bid-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: rgba(215, 232, 248, 0.65);
+}
+
+.bid-price {
+  font-size: 24px;
+  font-weight: 900;
+  color: #5ef2a8;
+}
+
+.bidder-name {
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffca3a;
+}
+
+.market-log {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 12px;
+  color: #cfe3f5;
+  margin-bottom: 14px;
+}
