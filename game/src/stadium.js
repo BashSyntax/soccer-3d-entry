@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PITCH } from './config.js';
 import { createAdboardTexture, createPitchTexture } from './textures.js';
 import { createSeededRng } from './random.js';
+import { createCrowdSystem, CROWD_QUALITY } from './crowd.js';
 
 function createSkyDome(vertSrc, fragSrc) {
   const geo = new THREE.SphereGeometry(220, 32, 20);
@@ -135,7 +136,18 @@ function createFloodlightTower(x, z) {
   headGroup.add(cone);
 
   tower.add(headGroup);
-  return tower;
+  return { tower, lampMat, coneMat };
+}
+
+function createJumbotronCanvas() {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return { canvas, ctx, texture };
 }
 
 export function buildStadium(scene, shaders) {
@@ -170,13 +182,14 @@ export function buildStadium(scene, shaders) {
   pitchMesh.receiveShadow = true;
   scene.add(pitchMesh);
 
-  // Perimeter LED adboards
+  // Perimeter LED adboards (animated scroll + event-driven emissive pulse)
+  const adTexture = createAdboardTexture();
   const adMat = new THREE.MeshStandardMaterial({
-    map: createAdboardTexture(),
-    roughness: 0.4,
+    map: adTexture,
+    roughness: 0.38,
     metalness: 0.1,
     emissive: new THREE.Color('#22384c'),
-    emissiveIntensity: 0.45,
+    emissiveIntensity: 0.5,
   });
 
   const northBoard = new THREE.Mesh(new THREE.BoxGeometry(PITCH.length + 10, 1.35, 0.35), adMat);
@@ -285,78 +298,84 @@ export function buildStadium(scene, shaders) {
     scene.add(shelter);
   }
 
-  // Instanced 3D animated crowd spectators (~920 fans across North, West, East stands)
-  const crowdSlots = [];
-  const palette = [
-    new THREE.Color('#ffca3a'), // Solaris Gold
-    new THREE.Color('#f09d18'),
-    new THREE.Color('#29d3f2'), // Aurora Cyan
-    new THREE.Color('#1a90c4'),
-    new THREE.Color('#eef5fc'),
-    new THREE.Color('#e05263'),
-    new THREE.Color('#34c97b'),
-  ];
-
-  // North stand rows
-  for (let t = 0; t < tiers; t++) {
-    const zBase = -PITCH.halfWidth - 6.8 - t * 1.85;
-    const yBase = 1.9 + t * 1.25;
-    for (let x = -PITCH.halfLength - 4; x <= PITCH.halfLength + 4; x += 1.45) {
-      if (rng.next() < 0.08) continue;
-      crowdSlots.push({
-        x: x + rng.range(-0.22, 0.22),
-        y: yBase,
-        z: zBase + rng.range(-0.2, 0.2),
-        phase: rng.range(0, Math.PI * 2),
-        color: palette[rng.int(0, palette.length - 1)],
-      });
-    }
-  }
-
-  // West (Home end — mostly Solaris gold) & East (Away end — mostly Aurora cyan)
-  for (const side of [-1, 1]) {
-    for (let t = 0; t < tiers; t++) {
-      const xBase = side * (PITCH.halfLength + 7.6 + t * 1.85);
-      const yBase = 1.9 + t * 1.25;
-      for (let z = -PITCH.halfWidth - 3; z <= PITCH.halfWidth + 3; z += 1.65) {
-        if (rng.next() < 0.12) continue;
-        const biasedColor = side < 0
-          ? (rng.next() < 0.65 ? palette[0] : palette[rng.int(0, palette.length - 1)])
-          : (rng.next() < 0.65 ? palette[2] : palette[rng.int(0, palette.length - 1)]);
-        crowdSlots.push({
-          x: xBase + rng.range(-0.2, 0.2),
-          y: yBase,
-          z: z + rng.range(-0.22, 0.22),
-          phase: rng.range(0, Math.PI * 2),
-          color: biasedColor,
-        });
-      }
-    }
-  }
-
-  const fanGeo = new THREE.CapsuleGeometry(0.28, 0.56, 4, 6);
-  const fanMat = new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0.05 });
-  const crowdMesh = new THREE.InstancedMesh(fanGeo, fanMat, crowdSlots.length);
-  const dummy = new THREE.Object3D();
-
-  crowdSlots.forEach((slot, i) => {
-    dummy.position.set(slot.x, slot.y, slot.z);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    crowdMesh.setMatrixAt(i, dummy.matrix);
-    crowdMesh.setColorAt(i, slot.color);
+  // Stadium fascia banners along North, West, and East stands (dynamically team-colored)
+  const homeBannerMat = new THREE.MeshStandardMaterial({
+    color: '#f5b324',
+    emissive: '#3a2805',
+    emissiveIntensity: 0.45,
+    roughness: 0.5,
   });
-  crowdMesh.instanceMatrix.needsUpdate = true;
-  if (crowdMesh.instanceColor) crowdMesh.instanceColor.needsUpdate = true;
-  scene.add(crowdMesh);
+  const awayBannerMat = new THREE.MeshStandardMaterial({
+    color: '#29d3f2',
+    emissive: '#083242',
+    emissiveIntensity: 0.45,
+    roughness: 0.5,
+  });
 
-  // Four floodlight towers
-  scene.add(
+  const northHomeBanner = new THREE.Mesh(new THREE.BoxGeometry(PITCH.length * 0.48, 0.72, 0.25), homeBannerMat);
+  northHomeBanner.position.set(-PITCH.halfLength * 0.5, 7.6, -PITCH.halfWidth - 6.1);
+  scene.add(northHomeBanner);
+
+  const northAwayBanner = new THREE.Mesh(new THREE.BoxGeometry(PITCH.length * 0.48, 0.72, 0.25), awayBannerMat);
+  northAwayBanner.position.set(PITCH.halfLength * 0.5, 7.6, -PITCH.halfWidth - 6.1);
+  scene.add(northAwayBanner);
+
+  const westBanner = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.72, PITCH.width + 6), homeBannerMat);
+  westBanner.position.set(-PITCH.halfLength - 6.9, 7.6, 0);
+  scene.add(westBanner);
+
+  const eastBanner = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.72, PITCH.width + 6), awayBannerMat);
+  eastBanner.position.set(PITCH.halfLength + 6.9, 7.6, 0);
+  scene.add(eastBanner);
+
+  // Instanced fluttering team flags along stadium canopy & concourse (1 draw call!)
+  const roofFlagCount = 24;
+  const roofFlagGeo = new THREE.PlaneGeometry(1.4, 0.85);
+  roofFlagGeo.translate(0.7, 0, 0);
+  const roofFlagMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const roofFlagsMesh = new THREE.InstancedMesh(roofFlagGeo, roofFlagMat, roofFlagCount);
+  const roofFlagSlots = [];
+  const roofDummy = new THREE.Object3D();
+  for (let i = 0; i < roofFlagCount; i++) {
+    const frac = i / (roofFlagCount - 1);
+    const fx = -PITCH.halfLength - 6 + frac * (PITCH.length + 12);
+    const fz = -PITCH.halfWidth - 8.4;
+    const isHome = i < roofFlagCount / 2;
+    roofFlagSlots.push({ x: fx, y: 12.6, z: fz, phase: i * 0.55, isHome });
+    roofFlagsMesh.setColorAt(i, new THREE.Color(isHome ? '#f5b324' : '#29d3f2'));
+  }
+  if (roofFlagsMesh.instanceColor) roofFlagsMesh.instanceColor.needsUpdate = true;
+  scene.add(roofFlagsMesh);
+
+  // Two animated 3D Stadium Jumbotron Video Screens (West & East ends, shared CanvasTexture)
+  const jumbotron = createJumbotronCanvas();
+  const screenMat = new THREE.MeshBasicMaterial({
+    map: jumbotron?.texture ?? null,
+    color: jumbotron ? '#ffffff' : '#10243d',
+  });
+  const screenFrameMat = new THREE.MeshStandardMaterial({ color: '#111b28', roughness: 0.4, metalness: 0.5 });
+  for (const side of [-1, 1]) {
+    const jGroup = new THREE.Group();
+    jGroup.position.set(side * (PITCH.halfLength + 17.5), 14.5, 0);
+    jGroup.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(16.8, 6.8, 0.7), screenFrameMat);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(15.6, 5.8), screenMat);
+    face.position.z = 0.38;
+    jGroup.add(frame, face);
+    scene.add(jGroup);
+  }
+
+  // Optimized LOD Instanced Crowd System (MultiMeshInstance3D equivalent in Three.js)
+  const crowd = createCrowdSystem(scene, { rng });
+
+  // Four dynamic floodlight towers
+  const floodlights = [
     createFloodlightTower(-PITCH.halfLength - 13, -PITCH.halfWidth - 13),
     createFloodlightTower(PITCH.halfLength + 13, -PITCH.halfWidth - 13),
     createFloodlightTower(-PITCH.halfLength - 13, PITCH.halfWidth + 13),
     createFloodlightTower(PITCH.halfLength + 13, PITCH.halfWidth + 13),
-  );
+  ];
+  for (const fl of floodlights) scene.add(fl.tower);
 
   // Goal celebration confetti particles
   const confettiCount = 180;
@@ -369,13 +388,138 @@ export function buildStadium(scene, shaders) {
   const confettiParticles = Array.from({ length: confettiCount }, () => ({
     x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, life: 0,
   }));
+  const dummy = new THREE.Object3D();
 
-  let crowdExcitement = 0.25;
-  let excitementDecay = 0;
+  // Dynamic stadium LED / Jumbotron / Light-show state
+  let ledFlashTimer = 0;
+  let ledFlashColor = new THREE.Color('#ffca3a');
+  let lightShowTimer = 0;
+  let screenAccum = 0;
+  let screenBannerText = '';
+  let screenBannerSub = '';
+  let screenBannerTimer = 0;
+  let screenBannerAccent = '#ffca3a';
+  let lastHomeHex = '#f5b324';
+  let lastAwayHex = '#29d3f2';
+
+  function setClubColors(homeHex, awayHex) {
+    if (!homeHex || !awayHex) return;
+    if (homeHex === lastHomeHex && awayHex === lastAwayHex) return;
+    lastHomeHex = homeHex;
+    lastAwayHex = awayHex;
+    homeBannerMat.color.set(homeHex);
+    awayBannerMat.color.set(awayHex);
+    crowd.setTeams(homeHex, awayHex);
+    for (let i = 0; i < roofFlagCount; i++) {
+      roofFlagsMesh.setColorAt(i, new THREE.Color(roofFlagSlots[i].isHome ? homeHex : awayHex));
+    }
+    if (roofFlagsMesh.instanceColor) roofFlagsMesh.instanceColor.needsUpdate = true;
+  }
+
+  function triggerStadiumEvent(type, payload = {}) {
+    crowd.react(type, payload);
+    if (type === 'goal' || type === 'match_winner') {
+      ledFlashTimer = type === 'match_winner' ? 4.5 : 3.2;
+      lightShowTimer = type === 'match_winner' ? 5.0 : 3.6;
+      const col = payload.team === 'away' ? lastAwayHex : lastHomeHex;
+      ledFlashColor.set(col);
+      screenBannerText = type === 'match_winner' ? 'MATCH WINNER!' : 'GOAL!';
+      screenBannerSub = payload.scorerName || (payload.team === 'away' ? 'AWAY GOAL' : 'HOME GOAL');
+      screenBannerAccent = col;
+      screenBannerTimer = 4.2;
+    } else if (type === 'spectacular_save') {
+      ledFlashTimer = 2.0;
+      ledFlashColor.set('#42e8ff');
+      screenBannerText = 'SPECTACULAR SAVE!';
+      screenBannerSub = payload.gkName || 'WORLD CLASS STOP';
+      screenBannerAccent = '#42e8ff';
+      screenBannerTimer = 2.8;
+    } else if (type === 'penalty') {
+      ledFlashTimer = 2.4;
+      ledFlashColor.set('#ffca3a');
+      screenBannerText = 'PENALTY!';
+      screenBannerSub = 'SPOT KICK AWARDED';
+      screenBannerAccent = '#ffca3a';
+      screenBannerTimer = 3.2;
+    } else if (type === 'red_card') {
+      ledFlashTimer = 2.4;
+      ledFlashColor.set('#ff3b4e');
+      screenBannerText = 'RED CARD!';
+      screenBannerSub = 'PLAYER SENT OFF';
+      screenBannerAccent = '#ff3b4e';
+      screenBannerTimer = 3.2;
+    } else if (type === 'fulltime') {
+      lightShowTimer = 4.0;
+      screenBannerText = 'FULL TIME';
+      screenBannerSub = payload.summary || 'STRIKER DOME';
+      screenBannerAccent = '#ffca3a';
+      screenBannerTimer = 6.0;
+    }
+  }
+
+  function redrawJumbotron(ctxInfo, elapsed) {
+    if (!jumbotron) return;
+    const { ctx, canvas, texture } = jumbotron;
+    const w = canvas.width;
+    const h = canvas.height;
+
+    ctx.fillStyle = '#081322';
+    ctx.fillRect(0, 0, w, h);
+
+    // Animated accent scanline bar
+    const barColor = screenBannerTimer > 0 ? screenBannerAccent : '#ffca3a';
+    ctx.fillStyle = barColor;
+    ctx.fillRect(0, 0, w, 8);
+    ctx.fillRect(0, h - 8, w, 8);
+
+    if (screenBannerTimer > 0) {
+      const pulse = 0.22 + Math.abs(Math.sin(elapsed * 7)) * 0.22;
+      ctx.fillStyle = barColor;
+      ctx.globalAlpha = pulse;
+      ctx.fillRect(0, 8, w, h - 16);
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 54px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(screenBannerText, w / 2, h * 0.44);
+
+      ctx.fillStyle = '#ffe891';
+      ctx.font = '800 24px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(screenBannerSub.slice(0, 28), w / 2, h * 0.74);
+    } else {
+      const hCode = ctxInfo?.homeCode ?? 'SOL';
+      const aCode = ctxInfo?.awayCode ?? 'AUR';
+      const hScore = ctxInfo?.scoreHome ?? 0;
+      const aScore = ctxInfo?.scoreAway ?? 0;
+      const clock = ctxInfo?.clockText ?? '00:00';
+
+      ctx.fillStyle = lastHomeHex;
+      ctx.fillRect(22, 26, 12, h - 52);
+      ctx.fillStyle = lastAwayHex;
+      ctx.fillRect(w - 34, 26, 12, h - 52);
+
+      ctx.fillStyle = '#dcebfa';
+      ctx.font = '900 32px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(hCode, 110, h * 0.48);
+      ctx.fillText(aCode, w - 110, h * 0.48);
+
+      ctx.fillStyle = '#ffca3a';
+      ctx.font = '900 62px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(`${hScore} : ${aScore}`, w / 2, h * 0.46);
+
+      ctx.fillStyle = '#7cd8ff';
+      ctx.font = '800 22px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(`STRIKER DOME LIVE  •  ${clock}`, w / 2, h * 0.8);
+    }
+    texture.needsUpdate = true;
+  }
 
   function triggerGoalCelebration(goalSide, teamId, impactY, impactZ) {
-    crowdExcitement = 1.0;
-    excitementDecay = 3.6;
+    triggerStadiumEvent('goal', { team: teamId });
 
     const targetGoal = goalSide === 'left' ? leftGoal : rightGoal;
     targetGoal.rippleEnergy = 1.0;
@@ -384,8 +528,8 @@ export function buildStadium(scene, shaders) {
 
     const originX = goalSide === 'left' ? -PITCH.halfLength + 2 : PITCH.halfLength - 2;
     const teamColors = teamId === 'home'
-      ? [new THREE.Color('#ffca3a'), new THREE.Color('#fff1b3'), new THREE.Color('#ff7b24')]
-      : [new THREE.Color('#29d3f2'), new THREE.Color('#b8f7ff'), new THREE.Color('#3b82f6')];
+      ? [new THREE.Color(lastHomeHex), new THREE.Color('#fff1b3'), new THREE.Color('#ff7b24')]
+      : [new THREE.Color(lastAwayHex), new THREE.Color('#b8f7ff'), new THREE.Color('#3b82f6')];
 
     confettiMesh.visible = true;
     for (let i = 0; i < confettiCount; i++) {
@@ -406,25 +550,61 @@ export function buildStadium(scene, shaders) {
     if (confettiMesh.instanceColor) confettiMesh.instanceColor.needsUpdate = true;
   }
 
-  function updateStadium(dt, elapsed) {
-    if (excitementDecay > 0) {
-      excitementDecay = Math.max(0, excitementDecay - dt);
-      crowdExcitement = 0.25 + 0.75 * (excitementDecay / 3.6);
+  function updateStadium(dt, elapsed, ctx = {}) {
+    // 1. Update optimized LOD Instanced Crowd
+    crowd.update(dt, elapsed, ctx);
+
+    const q = CROWD_QUALITY[crowd.getSettings().quality] ?? CROWD_QUALITY.high;
+
+    // 2. Animated Perimeter LED Advertising Boards
+    if (adTexture) {
+      const scrollSpeed = ledFlashTimer > 0 ? 0.42 : 0.085;
+      adTexture.offset.x = (adTexture.offset.x + dt * scrollSpeed) % 1;
+    }
+    if (ledFlashTimer > 0) {
+      ledFlashTimer = Math.max(0, ledFlashTimer - dt);
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 14);
+      adMat.emissive.copy(ledFlashColor);
+      adMat.emissiveIntensity = 0.55 + pulse * 0.95;
+    } else {
+      adMat.emissive.set('#22384c');
+      adMat.emissiveIntensity = 0.45 + crowd.getIntensity() * 0.25;
     }
 
-    // Animate instanced crowd cheering & jumping
-    const bounceAmp = 0.08 + crowdExcitement * 0.58;
-    const bounceFreq = 2.6 + crowdExcitement * 9.5;
-    for (let i = 0; i < crowdSlots.length; i++) {
-      const slot = crowdSlots[i];
-      const hop = Math.abs(Math.sin(elapsed * bounceFreq + slot.phase)) * bounceAmp;
-      dummy.position.set(slot.x, slot.y + hop, slot.z);
-      dummy.rotation.set(0, 0, Math.sin(elapsed * 4 + slot.phase) * 0.08 * crowdExcitement);
-      dummy.scale.set(1, 1 + hop * 0.14, 1);
-      dummy.updateMatrix();
-      crowdMesh.setMatrixAt(i, dummy.matrix);
+    // 3. Dynamic Night-Match Floodlight Show
+    if (lightShowTimer > 0 && q.lightShow) {
+      lightShowTimer = Math.max(0, lightShowTimer - dt);
+      for (let i = 0; i < floodlights.length; i++) {
+        const strobe = 0.5 + 0.5 * Math.sin(elapsed * 11 + i * 1.5);
+        floodlights[i].coneMat.opacity = 0.04 + strobe * 0.075;
+      }
+    } else {
+      const baseCone = 0.042 + crowd.getIntensity() * 0.018;
+      for (let i = 0; i < floodlights.length; i++) {
+        floodlights[i].coneMat.opacity = baseCone;
+      }
     }
-    crowdMesh.instanceMatrix.needsUpdate = true;
+
+    // 4. Fluttering Roof Team Flags (single InstancedMesh)
+    const wind = 3.8 + crowd.getIntensity() * 4.5;
+    for (let i = 0; i < roofFlagCount; i++) {
+      const s = roofFlagSlots[i];
+      roofDummy.position.set(s.x, s.y, s.z);
+      roofDummy.rotation.set(0, Math.sin(elapsed * wind + s.phase) * 0.42, 0);
+      roofDummy.scale.set(1, 1, 1);
+      roofDummy.updateMatrix();
+      roofFlagsMesh.setMatrixAt(i, roofDummy.matrix);
+    }
+    roofFlagsMesh.instanceMatrix.needsUpdate = true;
+
+    // 5. Throttled Animated Stadium Jumbotron Video Screens
+    if (screenBannerTimer > 0) screenBannerTimer = Math.max(0, screenBannerTimer - dt);
+    screenAccum += dt;
+    const screenInterval = 1 / Math.max(1, q.screenHz);
+    if (screenAccum >= screenInterval) {
+      screenAccum = 0;
+      redrawJumbotron(ctx, elapsed);
+    }
 
     // Deform goal nets on impact
     for (const goal of [leftGoal, rightGoal]) {
@@ -511,14 +691,27 @@ export function buildStadium(scene, shaders) {
   }
 
   function setCrowdExcitement(level) {
-    crowdExcitement = Math.max(crowdExcitement, Math.min(1, Number(level) || 0));
+    crowd.react('excite', { level });
+  }
+
+  function setCrowdQuality(id) {
+    return crowd.setQuality(id);
+  }
+
+  function setCrowdDensity(fraction) {
+    return crowd.setDensity(fraction);
   }
 
   return {
     skyDome,
+    crowd,
     updateStadium,
     triggerGoalCelebration,
+    triggerStadiumEvent,
+    setClubColors,
     setCrowdExcitement,
+    setCrowdQuality,
+    setCrowdDensity,
     setPassLane,
     setShotArc,
   };

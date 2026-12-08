@@ -80,6 +80,27 @@ async function bootstrapStrikerDome() {
   match = createMatchEngine(scene, stadium, ball, audio, cameraRig, market, competitions, atmosphere, replay);
   const hud = createHudController();
 
+  // Connect Match Event Bus to Dynamic Stadium Crowd, Audio, LEDs, Screens, and PA
+  match.events.onAny((evt) => {
+    stadium.triggerStadiumEvent(evt.type, evt);
+    if (evt.type === 'near_miss') {
+      audio.playNearMissGasp();
+      atmosphere.pushAnnouncement('SO CLOSE!', 'OFF THE WOODWORK! THE CROWD GASPS!', 2.2);
+    } else if (evt.type === 'save' || evt.type === 'spectacular_save') {
+      audio.playSaveCheer(evt.type === 'spectacular_save');
+    } else if (evt.type === 'penalty') {
+      audio.playWhistle(true);
+      audio.playAnnouncementChime();
+      atmosphere.pushAnnouncement('PENALTY!', 'REFEREE POINTS TO THE SPOT!', 3.0);
+    } else if (evt.type === 'red_card') {
+      audio.playWhistle(true);
+      audio.playAnnouncementChime();
+      atmosphere.pushAnnouncement('RED CARD!', 'SENDING OFF — STADIUM ERUPTS!', 3.0);
+    } else if (evt.type === 'prematch' || evt.type === 'match_winner') {
+      audio.playAnnouncementChime();
+    }
+  });
+
   const settingsOverlay = document.getElementById('settings-overlay');
   const swapNote = document.getElementById('swap-status-note');
   let settingsOpen = false;
@@ -123,6 +144,13 @@ async function bootstrapStrikerDome() {
     });
     document.querySelectorAll('[data-weather]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.weather === atmosphere.getWeatherId());
+    });
+    const crowdCfg = stadium.crowd.getSettings();
+    document.querySelectorAll('[data-crowd-quality]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.crowdQuality === crowdCfg.quality);
+    });
+    document.querySelectorAll('[data-crowd-density]').forEach((btn) => {
+      btn.classList.toggle('active', Math.abs(Number(btn.dataset.crowdDensity) - crowdCfg.density) < 0.06);
     });
     const oppWrap = document.getElementById('opponent-picker-wrap');
     if (oppWrap) oppWrap.classList.toggle('hidden', competitions.state.mode !== 'quick');
@@ -245,6 +273,20 @@ async function bootstrapStrikerDome() {
   document.querySelectorAll('[data-weather]').forEach((btn) => {
     btn.addEventListener('click', () => {
       atmosphere.setWeather(btn.dataset.weather);
+      syncPills();
+    });
+  });
+
+  document.querySelectorAll('[data-crowd-quality]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      stadium.setCrowdQuality(btn.dataset.crowdQuality);
+      syncPills();
+    });
+  });
+
+  document.querySelectorAll('[data-crowd-density]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      stadium.setCrowdDensity(Number(btn.dataset.crowdDensity));
       syncPills();
     });
   });
@@ -456,7 +498,20 @@ async function bootstrapStrikerDome() {
       market.stepAuction(PHYSICS.fixedDt, auctionLive);
       if (!settingsOpen) {
         match.step(PHYSICS.fixedDt, latestInput);
-        stadium.updateStadium(PHYSICS.fixedDt, elapsed);
+        stadium.setClubColors(match.state.homeClub.primaryHex, match.state.opponentClub.primaryHex);
+        const totalSecs = Math.floor(Math.min(1, match.state.clockSeconds / 180) * 90 * 60);
+        const clockText = `${String(Math.floor(totalSecs / 60)).padStart(2, '0')}:${String(totalSecs % 60).padStart(2, '0')}`;
+        stadium.updateStadium(PHYSICS.fixedDt, elapsed, {
+          phase: match.state.phase,
+          ball,
+          cameraPos: cameraRig.camera.position,
+          homeCode: match.state.homeClub.code,
+          awayCode: match.state.opponentClub.code,
+          scoreHome: match.state.score.home,
+          scoreAway: match.state.score.away,
+          clockText,
+        });
+        audio.setCrowdIntensity(stadium.crowd.getIntensity());
         atmosphere.updateAtmosphere(PHYSICS.fixedDt);
         cameraRig.updateBroadcastCamera(PHYSICS.fixedDt, elapsed, match.state, ball, match.players, replay, match.celebrations, match.presentation);
       }

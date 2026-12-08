@@ -4,10 +4,12 @@ import { kickBall, resetBallToCenter, stepBallPhysics } from './ball.js';
 import { clampToPitch, findBestPassTarget, movePlayerToward, updateTeamTactics } from './tactics.js';
 import { createCelebrationSystem } from './celebrations.js';
 import { createPresentationDirector } from './presentation.js';
+import { createMatchEventBus } from './matchEvents.js';
 
-export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market = null, competitions = null, atmosphere = null, replay = null) {
+export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market = null, competitions = null, atmosphere = null, replay = null, eventBus = null) {
   const celebrations = createCelebrationSystem();
   const presentation = createPresentationDirector();
+  const events = eventBus ?? createMatchEventBus();
   const players = [];
   for (const teamId of ['home', 'away']) {
     for (const spec of TEAMS[teamId].roster) {
@@ -321,6 +323,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
         away: false,
       };
       audio.playWhistle(false);
+      events.emit('kickoff', { half: state.half });
     } else if (state.phase === 'GOAL_REPLAY') {
       replay?.stopReplay(players, referee, ball);
       cameraRig.resetReplayCameraState?.();
@@ -385,6 +388,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     state.phaseTimer = 10.5;
     state.banner.visible = false;
     presentation.startPreMatch(state, players, referee, atmosphere, audio, stadium);
+    events.emit('prematch', { home: state.homeClub.name, away: state.opponentClub.name });
   }
 
   function selectNearestHomePlayer(excludeId = null) {
@@ -485,6 +489,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     atmosphere?.spawnTurfSpray(ball.x, ball.z, 12, true);
     audio.playKick(0.75 + p * 0.25);
     cameraRig.triggerShake(0.25 + p * 0.25);
+    events.emit('shot', { team: shooter.teamId, playerId: shooter.id, onTarget, power: p });
   }
 
   function handleGoal(goalSide, scoringTeam, impactY, impactZ) {
@@ -552,6 +557,18 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     cameraRig.triggerShake(0.9);
     audio.playGoalRoar();
     audio.playWhistle(false);
+
+    // Emit 'match_winner' for late go-ahead goals in the 2nd half, else standard 'goal'
+    const otherTeam = scoringTeam === 'home' ? 'away' : 'home';
+    const isLateWinner = state.half === 2
+      && state.clockSeconds >= MATCH.halfDurationSeconds * 1.7
+      && state.score[scoringTeam] === state.score[otherTeam] + 1;
+    events.emit(isLateWinner ? 'match_winner' : 'goal', {
+      team: scoringTeam,
+      goalSide,
+      scorerName: scorerLabel,
+      score: { ...state.score },
+    });
   }
 
   function stepPossessionAndControls(input, dt) {
@@ -696,6 +713,12 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
           atmosphere?.pushAnnouncement(saveEvent?.caught ? 'CLEAN CATCH' : 'BIG SAVE!', `${gk.name} (${typeLabel}) DENIES THE SHOT!`, 2.2);
         }
         audio.playKick(saveEvent?.caught ? 0.42 : (isSpec ? 0.82 : 0.66));
+        events.emit(isSpec ? 'spectacular_save' : 'save', {
+          team: gk.teamId,
+          gkName: gk.name,
+          saveType: saveEvent?.saveType,
+          shotSpeed: saveEvent?.shotSpeed,
+        });
       },
       onGoalkeeperDistribute: (gk) => {
         const clearDir = TEAMS[gk.teamId].attackDir;
@@ -806,6 +829,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
               const fStat = getPlayerStat(fouler.id);
               if (fStat) fStat.fouls += 1;
               state.foulCooldown = 2.4;
+              events.emit('foul', { team: fouler.teamId, playerId: fouler.id });
             }
           }
           const push = (minSep - dist) * 0.52;
@@ -908,6 +932,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
           onPostHit: () => {
             audio.playPostClang();
             cameraRig.triggerShake(0.45);
+            events.emit('near_miss', { team: ball.lastTouchTeam, reason: 'woodwork' });
           },
         });
       } else {
@@ -931,6 +956,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
           away: false,
         };
         audio.playWhistle(true);
+        events.emit('halftime', { score: { ...state.score } });
       } else if (state.half === 2 && state.clockSeconds >= MATCH.halfDurationSeconds * 2) {
         state.phase = 'POSTMATCH_CINEMATIC';
         state.banner.visible = false;
@@ -952,6 +978,12 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
           }
         }
         presentation.startPostMatch(state, players, audio, stadium, atmosphere);
+        const outcome = state.score.home > state.score.away ? 'home' : (state.score.away > state.score.home ? 'away' : 'draw');
+        events.emit('fulltime', {
+          outcome,
+          score: { ...state.score },
+          summary: `${state.homeClub.code} ${state.score.home} - ${state.score.away} ${state.opponentClub.code}`,
+        });
       }
     } else if (state.phase === 'GOAL_CELEBRATION') {
       const simDt = state.slowMoTimer > 0 ? dt * 0.35 : dt;
@@ -1005,6 +1037,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     referee,
     celebrations,
     presentation,
+    events,
     startNewMatch,
     skipCinematic,
     returnToMainMenu,
