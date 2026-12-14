@@ -221,6 +221,7 @@ export function createPlayerRig(teamId, spec) {
 }
 
 export function applyPlayerUpgrade(player, spec) {
+  if (spec.role) player.role = spec.role;
   const team = TEAMS[player.teamId];
   const isGK = player.role === 'GK';
   player.number = spec.number;

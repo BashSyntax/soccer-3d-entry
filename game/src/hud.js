@@ -97,6 +97,10 @@ export function createHudController() {
     playerNameplate: document.getElementById('player-nameplate'),
     nameplateText: document.getElementById('nameplate-text'),
     replayBug: document.getElementById('replay-bug'),
+    replayKicker: document.getElementById('replay-kicker'),
+    varReviewPanel: document.getElementById('var-review-panel'),
+    varReviewTitle: document.getElementById('var-review-title'),
+    varReviewDetail: document.getElementById('var-review-detail'),
     replayBugLabel: document.getElementById('replay-bug-label'),
     replaySpeedBadge: document.getElementById('replay-speed-badge'),
     replayDock: document.getElementById('replay-dock'),
@@ -357,10 +361,11 @@ export function createHudController() {
     if (el.awayFull) el.awayFull.textContent = opp.name;
     if (el.awaySwatch) el.awaySwatch.style.background = opp.primaryHex;
 
-    el.scoreHome.textContent = String(matchState.score.home);
-    el.scoreAway.textContent = String(matchState.score.away);
-    el.scoreHome.classList.toggle('score-pulse', matchState.scorePulseTimer > 0 && matchState.scorePulseTeam === 'home');
-    el.scoreAway.classList.toggle('score-pulse', matchState.scorePulseTimer > 0 && matchState.scorePulseTeam === 'away');
+    const provisionalGoal = matchState.phase === 'VAR_REVIEW' && matchState.pendingGoalDecision?.team;
+    el.scoreHome.textContent = String(Math.max(0, matchState.score.home - (provisionalGoal === 'home' ? 1 : 0)));
+    el.scoreAway.textContent = String(Math.max(0, matchState.score.away - (provisionalGoal === 'away' ? 1 : 0)));
+    el.scoreHome.classList.toggle('score-pulse', !provisionalGoal && matchState.scorePulseTimer > 0 && matchState.scorePulseTeam === 'home');
+    el.scoreAway.classList.toggle('score-pulse', !provisionalGoal && matchState.scorePulseTimer > 0 && matchState.scorePulseTeam === 'away');
     el.hudDiffBadge.textContent = (matchState.difficultyId === 'rookie' ? 'EASY' : matchState.difficultyId).toUpperCase();
 
     if (marketState) {
@@ -491,18 +496,24 @@ export function createHudController() {
     }
 
     const inReplay = matchState.phase === 'GOAL_REPLAY';
+    const inVarReview = matchState.phase === 'VAR_REVIEW';
     const inPresentation = matchState.phase === 'PREMATCH_INTRO' || matchState.phase === 'POSTMATCH_CINEMATIC';
     const presStage = presentation?.getStageId?.() ?? 'none';
-    const hidePlayHud = inReplay || inPresentation;
+    const hidePlayHud = inReplay || inPresentation || inVarReview;
     const showScoreboard = !inPresentation || presStage === 'kickoff_prep' || matchState.phase === 'POSTMATCH_CINEMATIC';
 
     if (el.scoreboardBar) el.scoreboardBar.classList.toggle('hidden', !showScoreboard);
     if (el.clubBar) el.clubBar.classList.toggle('hidden', inPresentation);
     if (el.presentationOverlay) el.presentationOverlay.classList.toggle('hidden', !inPresentation);
-    if (el.replayBug) el.replayBug.classList.toggle('hidden', !inReplay);
-    if (el.replayDock) el.replayDock.classList.toggle('hidden', !inReplay);
-    if (el.replayLetterboxTop) el.replayLetterboxTop.classList.toggle('hidden', !(inReplay || inPresentation));
-    if (el.replayLetterboxBottom) el.replayLetterboxBottom.classList.toggle('hidden', !(inReplay || inPresentation));
+    if (el.replayBug) el.replayBug.classList.toggle('hidden', !(inReplay || inVarReview));
+    if (el.varReviewPanel) el.varReviewPanel.classList.toggle('hidden', !inVarReview);
+    if (inVarReview) {
+      if (el.varReviewTitle) el.varReviewTitle.textContent = matchState.varDecision || 'CHECKING DECISION';
+      if (el.varReviewDetail) el.varReviewDetail.textContent = matchState.banner?.sub || 'REVIEW IN PROGRESS';
+    }
+    if (el.replayDock) el.replayDock.classList.toggle('hidden', !(inReplay || inVarReview));
+    if (el.replayLetterboxTop) el.replayLetterboxTop.classList.toggle('hidden', !(inReplay || inVarReview || inPresentation));
+    if (el.replayLetterboxBottom) el.replayLetterboxBottom.classList.toggle('hidden', !(inReplay || inVarReview || inPresentation));
     if (el.playerHud) el.playerHud.classList.toggle('hidden', hidePlayHud);
     if (el.radarPanel) el.radarPanel.classList.toggle('hidden', hidePlayHud);
     if (el.controlsHud) el.controlsHud.classList.toggle('hidden', hidePlayHud);
@@ -568,13 +579,14 @@ export function createHudController() {
       }
     }
 
-    if (inReplay && replay) {
+    if ((inReplay || inVarReview) && replay) {
       const meta = replay.getGoalMeta();
       const angle = replay.getActiveCameraAngle().replace('_', ' ').toUpperCase();
       const isPaused = replay.isPaused ? replay.isPaused() : false;
       const isSlowMo = replay.isSlowMo ? replay.isSlowMo() : false;
       const effSpeed = replay.getEffectiveSpeed();
       const modeTag = isPaused ? 'PAUSED' : (isSlowMo ? 'SLOW-MO REPLAY' : 'INSTANT REPLAY');
+      if (el.replayKicker) el.replayKicker.textContent = inVarReview ? 'VAR REVIEW • REPLAY FOOTAGE' : 'GOAL REPLAY';
       if (el.replayBug) {
         el.replayBug.classList.toggle('is-paused', isPaused);
         el.replayBug.classList.toggle('is-slowmo', isSlowMo);

@@ -1868,4 +1868,115 @@ kbd {
   .pres-lineup-grid {
     grid-template-columns: 1fr;
   }
+
+  #scoreboard-bar {
+    top: 8px;
+    left: 8px;
+    width: calc(100% - 16px);
+    justify-content: space-between;
+    gap: 5px;
+    padding: 6px 8px;
+    transform: none;
+  }
+
+  .team-pill { gap: 5px; min-width: 0; }
+  .captain-avatar { width: 28px; height: 28px; }
+  .team-tag { font-size: 12px; }
+  .team-full { display: none; }
+  .kit-swatch { width: 4px; height: 22px; }
+  .score-center { min-width: 64px; padding: 0 2px; }
+  .score-digits { gap: 5px; font-size: 20px; }
+  .score-sep { font-size: 16px; }
+  .clock-row { gap: 4px; margin-top: 2px; }
+  .clock-text { font-size: 11px; }
+  .half-badge { font-size: 8px; padding: 2px 4px; }
+
+  .club-bar {
+    top: 54px;
+    right: 8px;
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  .club-bar .pill-chip { display: none; }
+  .mini-hud-btn { padding: 4px 6px; font-size: 9px; }
+
+  .radar-box {
+    top: 100px;
+    right: 8px;
+    bottom: auto;
+    left: auto;
+    padding: 4px;
+    transform: none;
+    opacity: 0.88;
+  }
+  #tactical-radar { width: 126px; height: 80px; }
+
+  .player-card {
+    bottom: 76px;
+    left: 8px;
+    width: min(286px, calc(100% - 16px));
+    padding: 7px 9px;
+  }
+  .player-card-top { gap: 6px; margin-bottom: 4px; }
+  .player-name { font-size: 12px; }
+  .tactic-badge { font-size: 8px; padding: 2px 4px; }
+
+  .controls-card {
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 5px 7px;
+    font-size: 9px;
+  }
+  .ctrl-item { justify-content: center; gap: 4px; white-space: nowrap; }
+  .ctrl-item kbd { min-width: 0; padding: 2px 4px; font-size: 8px; }
+
+  .replay-dock {
+    bottom: 8px;
+    width: calc(100% - 16px);
+    padding: 8px;
+  }
+  .replay-meta-row { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .replay-scorer-line { font-size: 11px; }
+  .replay-controls-row { justify-content: flex-start; gap: 5px; }
+  .replay-btn-group { gap: 4px; }
+  .replay-group-label { flex-basis: 100%; }
+  .replay-btn-group .choice-pill { padding: 4px 6px; font-size: 9px; }
+
+  .var-review-panel { top: 18%; padding: 16px 18px 14px; }
 }
+.var-review-panel {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  top: 15%;
+  transform: translateX(-50%);
+  min-width: min(360px, calc(100vw - 36px));
+  padding: 22px 30px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid rgba(118, 203, 255, .48);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(8, 22, 42, .96), rgba(14, 42, 68, .94));
+  color: #f5fbff;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .48), 0 0 30px rgba(44, 164, 255, .16);
+  text-align: center;
+  animation: var-arrive .24s ease-out;
+}
+.var-review-panel.hidden { display: none; }
+.var-brand { color: #77d1ff; font-size: 10px; letter-spacing: .18em; font-weight: 800; }
+.var-review-panel strong { font-size: clamp(20px, 4vw, 30px); letter-spacing: .08em; }
+.var-review-panel > span:not(.var-brand) { color: rgba(235, 245, 255, .78); font-size: 12px; letter-spacing: .08em; }
+.var-review-panel small { color: rgba(209, 230, 248, .48); font-size: 9px; letter-spacing: .16em; }
+.var-checking { display: flex; gap: 5px; margin: 3px 0; }
+.var-checking i { width: 5px; height: 5px; border-radius: 50%; background: #83d7ff; animation: var-pulse .9s ease-in-out infinite alternate; }
+.var-checking i:nth-child(2) { animation-delay: .15s; }
+.var-checking i:nth-child(3) { animation-delay: .3s; }
+.var-checking i:nth-child(4) { animation-delay: .45s; }
+@keyframes var-pulse { to { opacity: .28; transform: scale(.65); } }
+@keyframes var-arrive { from { opacity: 0; translate: 0 -8px; } to { opacity: 1; translate: 0 0; } }

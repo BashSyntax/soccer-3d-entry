@@ -22,6 +22,13 @@ export function createInputController(canvas, camera) {
   let shotCharge = 0;
   let shotReleasedPower = 0;
 
+  function clearHeldInput() {
+    keys.clear();
+    shotCharging = false;
+    shotCharge = 0;
+    shotReleasedPower = 0;
+  }
+
   window.addEventListener('keydown', (e) => {
     const code = e.code;
     keys.add(code);
@@ -72,6 +79,13 @@ export function createInputController(canvas, camera) {
       shotReleasedPower = Math.max(0.22, shotCharge);
       shotCharge = 0;
     }
+  });
+
+  // Browsers may not deliver keyup/mouseup when focus moves to another tab or
+  // the OS. Clear held input to avoid a stuck sprint, movement, or shot charge.
+  window.addEventListener('blur', clearHeldInput);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearHeldInput();
   });
 
   canvas.addEventListener('mousemove', (e) => {

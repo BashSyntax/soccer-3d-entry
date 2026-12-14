@@ -23,7 +23,6 @@ async function bootstrapStrikerDome() {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
-    preserveDrawingBuffer: true,
     powerPreference: 'high-performance',
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -117,6 +116,9 @@ async function bootstrapStrikerDome() {
     document.querySelectorAll('[data-tactic-cat]').forEach((btn) => {
       const cat = btn.dataset.tacticCat;
       btn.classList.toggle('active', match.state.tactics[cat] === btn.dataset.tacticVal);
+    });
+    document.querySelectorAll('[data-referee]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.referee === match.state.refereePersonality);
     });
     document.querySelectorAll('[data-mode]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mode === competitions.state.mode);
@@ -347,6 +349,13 @@ async function bootstrapStrikerDome() {
   document.querySelectorAll('[data-tactic-cat]').forEach((btn) => {
     btn.addEventListener('click', () => {
       match.setTacticOption(btn.dataset.tacticCat, btn.dataset.tacticVal);
+      syncPills();
+    });
+  });
+
+  document.querySelectorAll('[data-referee]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      match.setRefereePersonality(btn.dataset.referee);
       syncPills();
     });
   });

@@ -1,23 +1,33 @@
 // Lightweight match event bus. The match engine emits gameplay events; presentation systems
 // (crowd, audio, stadium screens) subscribe without the engine knowing about them.
 //
-// Event types emitted by match.js: prematch, kickoff, goal, match_winner, shot, near_miss,
-// save, spectacular_save, foul, halftime, fulltime.
-// Event types supported by listeners but NOT yet produced by gameplay (no rule systems exist
-// for them): penalty, red_card. They can be emitted via bus.emit() once such rules are added.
+// Match engine and referee events share this bus so presentation systems can react
+// without owning or changing the rules simulation.
 
 export const MATCH_EVENT_TYPES = [
   'prematch',
   'kickoff',
   'goal',
+  'goal_disallowed',
   'match_winner',
   'shot',
   'near_miss',
   'save',
   'spectacular_save',
   'foul',
+  'free_kick',
+  'advantage',
+  'advantage_ended',
+  'yellow_card',
   'penalty',
+  'penalty_overturned',
   'red_card',
+  'red_card_overturned',
+  'referee_warning',
+  'referee_personality',
+  'var_review_start',
+  'var_review_end',
+  'offside',
   'halftime',
   'fulltime',
 ];

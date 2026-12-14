@@ -10,6 +10,9 @@ export function createMatchAudio() {
 
   let currentIntensity = 0.22;
   let intensityTier = 'calm'; // 'calm' | 'lively' | 'electric' | 'eruption'
+  let lastScheduledIntensity = -1;
+  let lastScheduledTier = null;
+  let lastAutomationTime = -Infinity;
 
   function ensureContext() {
     if (!enabled) return null;
@@ -98,6 +101,15 @@ export function createMatchAudio() {
 
     if (!ctx || !enabled) return;
     const now = ctx.currentTime;
+    // This is called from the fixed-step game loop (60Hz). Audio automation is
+    // perceptually smooth at 10Hz; coalesce tiny changes to avoid queuing four
+    // parameter ramps every simulation tick.
+    if (now - lastAutomationTime < 0.1
+      && Math.abs(clamped - lastScheduledIntensity) < 0.012
+      && intensityTier === lastScheduledTier) return;
+    lastAutomationTime = now;
+    lastScheduledIntensity = clamped;
+    lastScheduledTier = intensityTier;
     const ambTarget = 0.035 + clamped * 0.08;
     const cheerTarget = Math.max(0, (clamped - 0.18) * 0.14);
     const roarTarget = Math.max(0, (clamped - 0.58) * 0.24);

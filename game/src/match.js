@@ -1,10 +1,13 @@
+import * as THREE from 'three';
 import { CLUB_BADGES, DIFFICULTIES, FORMATIONS, INITIAL_BENCH, KIT_PRESETS, MATCH, NATIONS, OPPONENT_CLUBS, PHYSICS, PITCH, TACTIC_OPTIONS, TEAMS } from './config.js';
 import { animatePlayerRig, applyClubKitColors, applyPlayerUpgrade, createPlayerRig, createRefereeRig } from './players.js';
 import { kickBall, resetBallToCenter, stepBallPhysics } from './ball.js';
-import { clampToPitch, findBestPassTarget, movePlayerToward, updateTeamTactics } from './tactics.js';
+import { clampToPitch, findBestPassTarget, movePlayerToward, startTackle, updateTeamTactics } from './tactics.js';
 import { createCelebrationSystem } from './celebrations.js';
 import { createPresentationDirector } from './presentation.js';
 import { createMatchEventBus } from './matchEvents.js';
+import { captureOffsideSnapshot, createRefereeDecisionSystem, evaluateOffsideInvolvement, scoreFoulIncident } from './referee.js';
+import { chooseAdaptiveMentality, getFormationOffsets } from './footballAI.js';
 
 export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market = null, competitions = null, atmosphere = null, replay = null, eventBus = null) {
   const celebrations = createCelebrationSystem();
@@ -20,17 +23,32 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
   }
   const referee = createRefereeRig();
   scene.add(referee.mesh);
+  const offsideLine = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.12, PITCH.halfWidth * 2),
+    new THREE.MeshBasicMaterial({ color: '#77d7ff', transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  offsideLine.rotation.x = -Math.PI / 2;
+  offsideLine.position.y = 0.055;
+  offsideLine.visible = false;
+  scene.add(offsideLine);
+  let offsideLineTimer = 0;
 
   const bench = INITIAL_BENCH.map((p) => ({ ...p }));
 
   const state = {
     phase: 'TITLE',
+    reviewResumePhase: null,
+    varDecision: '',
+    pendingGoalDecision: null,
     difficultyId: 'pro',
-    formationId: 'balanced',
+    refereePersonality: 'balanced',
+    formationId: '4-3-3',
+    awayFormationId: '4-4-2',
     tactics: {
       pressing: 'balanced',
       passing: 'mixed',
       mentality: 'balanced',
+      style: 'balanced',
     },
     homeClub: {
       name: 'SOLARIS FC',
@@ -52,6 +70,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     introProgress: 0,
     slowMoTimer: 0,
     score: { home: 0, away: 0 },
+    possessionTeam: null,
+    counterWindowTeam: null,
+    counterWindowTimer: 0,
     controlledId: 'h-fw',
     lastGoalTeam: null,
     lastGoalSide: null,
@@ -77,7 +98,6 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       scorers: [],
     },
     stealCooldown: 0,
-    foulCooldown: 0,
     enableSaveCinematics: true,
     saveCinematic: {
       active: false,
@@ -87,6 +107,17 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       lastSave: null,
     },
   };
+  const officials = createRefereeDecisionSystem({ events, state, players, referee, ball });
+  events.on('offside', (evt) => {
+    if (!Number.isFinite(evt.lineX)) return;
+    offsideLine.position.x = evt.lineX;
+    offsideLine.visible = true;
+    offsideLineTimer = 2.8;
+  });
+  events.on('var_review_start', (evt) => {
+    replay?.markGoalEvent({ scorerName: `${evt.reviewType.toUpperCase()} REVIEW`, scoringTeam: evt.team ?? 'home' });
+    replay?.startReplay(players);
+  });
 
   function getPlayerStat(playerId) {
     if (!playerId) return null;
@@ -106,15 +137,20 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     return state.stats.playerStats[playerId];
   }
 
-  function getManualTacticsConfig() {
-    const pr = TACTIC_OPTIONS.pressing.find((o) => o.id === state.tactics.pressing) ?? TACTIC_OPTIONS.pressing[1];
-    const pa = TACTIC_OPTIONS.passing.find((o) => o.id === state.tactics.passing) ?? TACTIC_OPTIONS.passing[1];
-    const me = TACTIC_OPTIONS.mentality.find((o) => o.id === state.tactics.mentality) ?? TACTIC_OPTIONS.mentality[1];
-    return { ...pr, ...pa, ...me };
-  }
-
-  function setTacticOption(category, id) {
-    if (category in state.tactics) state.tactics[category] = id;
+  function getManualTacticsConfig(teamId = 'home') {
+    const scoreDiff = state.score[teamId] - state.score[teamId === 'home' ? 'away' : 'home'];
+    const secondsRemaining = Math.max(0, MATCH.halfDurationSeconds * 2 - state.clockSeconds);
+    const isHome = teamId === 'home';
+    const pressingId = isHome ? state.tactics.pressing : (scoreDiff < 0 && secondsRemaining < 42 ? 'high' : (scoreDiff > 0 && secondsRemaining < 22 ? 'low' : 'balanced'));
+    const passingId = isHome ? state.tactics.passing : (scoreDiff < 0 && secondsRemaining < 42 ? 'direct' : 'mixed');
+    const mentalityBase = isHome ? state.tactics.mentality : (scoreDiff < 0 ? 'attacking' : 'balanced');
+    const mentalityId = chooseAdaptiveMentality(mentalityBase, { scoreDiff, secondsRemaining });
+    const styleId = isHome ? state.tactics.style : (scoreDiff < 0 && secondsRemaining < 42 ? 'counter' : 'balanced');
+    const pr = TACTIC_OPTIONS.pressing.find((o) => o.id === pressingId) ?? TACTIC_OPTIONS.pressing[1];
+    const pa = TACTIC_OPTIONS.passing.find((o) => o.id === passingId) ?? TACTIC_OPTIONS.passing[1];
+    const me = TACTIC_OPTIONS.mentality.find((o) => o.id === mentalityId) ?? TACTIC_OPTIONS.mentality[1];
+    const style = TACTIC_OPTIONS.style.find((o) => o.id === styleId) ?? TACTIC_OPTIONS.style[0];
+    return { ...pr, ...pa, ...me, ...style, mentalityId, styleId, scoreDiff, secondsRemaining };
   }
 
   function setOpponentClub(club) {
@@ -169,6 +205,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     const starter = players.find((p) => p.id === starterId && p.teamId === 'home');
     const sub = bench[benchIndex];
     if (!starter || !sub) return false;
+    if ((starter.role === 'GK') !== (sub.role === 'GK')) return false;
 
     const outgoing = {
       id: `bench-${starter.number}-${starter.name}`,
@@ -221,18 +258,42 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     if (DIFFICULTIES[id]) state.difficultyId = id;
   }
 
+  function setRefereePersonality(id) {
+    return officials.setPersonality(id);
+  }
+
   function setFormation(id) {
-    const form = FORMATIONS[id];
-    if (!form) return;
+    if (!FORMATIONS[id]) return;
     state.formationId = id;
-    const homePlayers = players.filter((p) => p.teamId === 'home');
-    homePlayers.forEach((p, idx) => {
-      const off = form.homeOffsets[idx];
-      if (off) {
-        p.anchor.x = off[0];
-        p.anchor.z = off[1];
-      }
+    applyTeamFormation('home', id);
+  }
+
+  function applyTeamFormation(teamId, id) {
+    const offsets = getFormationOffsets(id, TEAMS[teamId].attackDir);
+    players.filter((p) => p.teamId === teamId).forEach((p, idx) => {
+      const offset = offsets[idx];
+      if (offset) p.formationTarget = { x: offset[0], z: offset[1] };
     });
+  }
+
+  function setTacticOption(category, id) {
+    const options = TACTIC_OPTIONS[category];
+    if (options?.some((option) => option.id === id)) state.tactics[category] = id;
+  }
+
+  function advanceFormationTransitions(dt) {
+    const alpha = 1 - Math.exp(-Math.max(0, dt) * 3.5);
+    for (const player of players) {
+      const target = player.formationTarget;
+      if (!target) continue;
+      player.anchor.x += (target.x - player.anchor.x) * alpha;
+      player.anchor.z += (target.z - player.anchor.z) * alpha;
+      if (Math.hypot(target.x - player.anchor.x, target.z - player.anchor.z) < 0.12) {
+        player.anchor.x = target.x;
+        player.anchor.z = target.z;
+        player.formationTarget = null;
+      }
+    }
   }
 
   function applySignedPlayer(spec) {
@@ -261,6 +322,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
   function placePlayersForKickoff(kickoffTeam = 'home') {
     celebrations.resetAllCelebrations(players);
     for (const p of players) {
+      if (p.sentOff) continue;
       p.x = p.anchor.x;
       p.z = p.anchor.z;
       p.vx = 0;
@@ -272,7 +334,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       p.diveTimer = 0;
       p.isPressing = false;
     }
-    const starter = players.find((p) => p.id === (kickoffTeam === 'home' ? 'h-fw' : 'a-fw'));
+    const starter = players.find((p) => p.id === (kickoffTeam === 'home' ? 'h-fw' : 'a-fw') && !p.sentOff);
     if (starter) {
       starter.x = kickoffTeam === 'home' ? -1.2 : 1.2;
       starter.z = 0;
@@ -342,6 +404,16 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
   }
 
   function startNewMatch(skipIntro = false) {
+    officials.reset();
+    state.reviewResumePhase = null;
+    state.varDecision = '';
+    state.pendingGoalDecision = null;
+    state.possessionTeam = null;
+    state.counterWindowTeam = null;
+    state.counterWindowTimer = 0;
+    for (const p of players) { p.sentOff = false; p.redCardOrigin = null; }
+    applyTeamFormation('home', state.formationId);
+    applyTeamFormation('away', state.awayFormationId);
     presentation.beginNewMatchSession();
     celebrations.resetAllCelebrations(players);
     if (competitions) {
@@ -355,7 +427,6 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     state.clockSeconds = 0;
     state.slowMoTimer = 0;
     state.introProgress = 0;
-    state.foulCooldown = 0;
     state.saveCinematic = { active: false, timer: 0, slowMo: 0, gkId: null, lastSave: null };
     state.lastCompetitionNote = '';
     state.stats = {
@@ -373,6 +444,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     };
     for (const p of players) getPlayerStat(p.id);
     replay?.clear();
+    ball.offsideSnapshot = null;
     resetBallToCenter(ball);
     audio.ensureContext();
 
@@ -419,9 +491,11 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       dist = Math.hypot(dirX, dirZ);
     }
 
-    const speed = Math.max(PHYSICS.passMinSpeed, Math.min(PHYSICS.passMaxSpeed, 14 + dist * 0.72));
+    const passStyle = getManualTacticsConfig(passer.teamId);
+    const speed = Math.max(PHYSICS.passMinSpeed, Math.min(PHYSICS.passMaxSpeed, (14 + dist * 0.72) * (passStyle.passSpeedMult ?? 1)));
     const lift = dist > 22 ? 4.4 : 1.15;
     kickBall(ball, dirX, dirZ, speed, lift, 0, passer.teamId, passer.id);
+    ball.offsideSnapshot = captureOffsideSnapshot(passer, players, TEAMS[passer.teamId].attackDir, ball.x);
     passer.kickTimer = 0.28;
     state.stealCooldown = 0.24;
     state.stats.passesAttempted[passer.teamId] += 1;
@@ -454,6 +528,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     const dz = targetZ - passer.z;
     const spin = passer.z > 0 ? 1.8 : -1.8;
     kickBall(ball, dx, dz, 25, 8.2, spin, passer.teamId, passer.id);
+    ball.offsideSnapshot = captureOffsideSnapshot(passer, players, TEAMS[passer.teamId].attackDir, ball.x);
     passer.kickTimer = 0.28;
     state.stealCooldown = 0.26;
     state.stats.passesAttempted[passer.teamId] += 1;
@@ -526,9 +601,6 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     if (scorerStat) scorerStat.goals += 1;
     const assistStat = getPlayerStat(assistPlayer?.id);
     if (assistStat) assistStat.assists += 1;
-    if (scoringTeam === 'home') {
-      market?.earnReward(1.0, `Goal bonus (${scorerLabel})`);
-    }
 
     replay?.markGoalEvent({
       scorerName: scorerLabel,
@@ -563,19 +635,25 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     const isLateWinner = state.half === 2
       && state.clockSeconds >= MATCH.halfDurationSeconds * 1.7
       && state.score[scoringTeam] === state.score[otherTeam] + 1;
-    events.emit(isLateWinner ? 'match_winner' : 'goal', {
+    state.pendingGoalDecision = {
+      isLateWinner,
       team: scoringTeam,
       goalSide,
       scorerName: scorerLabel,
-      score: { ...state.score },
-    });
+    };
+    state.reviewResumePhase = 'GOAL_CELEBRATION';
+    if (officials.requestReview('goal', { team: scoringTeam, scorerId: scorer?.id ?? null, assistId: assistPlayer?.id ?? null })) {
+      state.banner.sub = 'GOAL • POSSIBLE OFFSIDE / FOUL';
+      state.banner.away = scoringTeam === 'away';
+    }
   }
 
   function stepPossessionAndControls(input, dt) {
     if (state.stealCooldown > 0) state.stealCooldown = Math.max(0, state.stealCooldown - dt);
 
-    const controlled = players.find((p) => p.id === state.controlledId) ?? players[4];
-    const homeMates = players.filter((p) => p.teamId === 'home');
+    const controlled = players.find((p) => p.id === state.controlledId && !p.sentOff) ?? players.find((p) => p.teamId === 'home' && !p.sentOff);
+    if (!controlled) return;
+    const homeMates = players.filter((p) => p.teamId === 'home' && !p.sentOff);
 
     // Clear selection & target flags
     for (const p of players) {
@@ -613,7 +691,9 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       ? input.moveZ
       : input.pointerWorld.z - controlled.z;
 
-    const passTarget = hasBall ? findBestPassTarget(controlled, homeMates, aimX, aimZ) : null;
+    const passTarget = hasBall
+      ? findBestPassTarget(controlled, homeMates, aimX, aimZ, players.filter((p) => p.teamId === 'away' && !p.sentOff), state.tactics.style)
+      : null;
     if (passTarget) passTarget.isPassTarget = true;
     stadium.setPassLane(hasBall ? controlled : null, passTarget);
 
@@ -665,7 +745,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
 
     // Press / Tackle lunge on E / L
     if (input.pressPressed && !hasBall && controlled.stamina > 12) {
-      controlled.tackleTimer = 0.28;
+      startTackle(controlled, 0.28);
       controlled.stamina = Math.max(0, controlled.stamina - 12);
       const dx = ball.x - controlled.x;
       const dz = ball.z - controlled.z;
@@ -735,9 +815,28 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     };
 
     const diff = getDifficulty();
-    const manualTactics = getManualTacticsConfig();
-    updateTeamTactics(players, 'home', ball, controlled.id, input.pressingHeld, dt, diff, aiActions, manualTactics);
-    updateTeamTactics(players, 'away', ball, null, false, dt, diff, aiActions, null);
+    const ownerTeam = players.find((p) => p.id === ball.ownerId)?.teamId ?? null;
+    if (ownerTeam && state.possessionTeam && ownerTeam !== state.possessionTeam) {
+      state.counterWindowTeam = ownerTeam;
+      state.counterWindowTimer = 3.8;
+      state.possessionTeam = ownerTeam;
+    } else {
+      state.counterWindowTimer = Math.max(0, state.counterWindowTimer - dt);
+      if (ownerTeam) state.possessionTeam = ownerTeam;
+    }
+    if (state.counterWindowTimer <= 0) state.counterWindowTeam = null;
+
+    const manualTactics = getManualTacticsConfig('home');
+    const awayTactics = getManualTacticsConfig('away');
+    const matchContext = {
+      score: state.score,
+      clockSeconds: state.clockSeconds,
+      secondsRemaining: Math.max(0, MATCH.halfDurationSeconds * 2 - state.clockSeconds),
+      transitionTeam: state.counterWindowTeam,
+    };
+    const activePlayers = players.filter((p) => !p.sentOff);
+    updateTeamTactics(activePlayers, 'home', ball, controlled.id, input.pressingHeld, dt, diff, aiActions, manualTactics, matchContext);
+    updateTeamTactics(activePlayers, 'away', ball, null, false, dt, diff, aiActions, awayTactics, matchContext);
 
     // Ball pickup, dribble, & pressing interception resolution
     if (ball.ownerId) {
@@ -792,6 +891,20 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
         }
       }
       if (closest) {
+        const snapshot = ball.offsideSnapshot;
+        const offside = snapshot && closest.teamId === snapshot.teamId
+          ? evaluateOffsideInvolvement(snapshot, closest, players.filter((p) => p.teamId !== closest.teamId), snapshot.ballProgress, true)
+          : { offside: false };
+        if (offside.offside) {
+          const awardedTeam = closest.teamId === 'home' ? 'away' : 'home';
+          events.emit('offside', { team: awardedTeam, playerId: closest.id, reason: offside.reason, lineX: offside.lineX, candidateX: offside.candidateX, ballX: ball.x });
+          events.emit('free_kick', { team: awardedTeam, reason: 'offside', playerId: closest.id });
+          ball.ownerId = null;
+          ball.lastTouchPlayerId = null;
+          ball.vx = 0; ball.vy = 0; ball.vz = 0;
+          ball.offsideSnapshot = null;
+        } else {
+        ball.offsideSnapshot = null;
         if (ball.lastTouchPlayerId && ball.lastTouchPlayerId !== closest.id) {
           if (ball.lastTouchTeam === closest.teamId) {
             state.stats.passes[closest.teamId] += 1;
@@ -807,29 +920,87 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
         if (closest.teamId === 'home' && closest.role !== 'GK') {
           state.controlledId = closest.id;
         }
+        }
       }
     }
 
     // Physical shoulder-to-shoulder player collision separation & bump reactions
-    if (state.foulCooldown > 0) state.foulCooldown = Math.max(0, state.foulCooldown - dt);
     for (let i = 0; i < players.length; i++) {
       for (let j = i + 1; j < players.length; j++) {
         const a = players[i];
         const b = players[j];
+        if (a.sentOff || b.sentOff) continue;
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const dist = Math.hypot(dx, dz);
         const minSep = PHYSICS.playerRadius * 2.05;
         if (dist > 0.001 && dist < minSep) {
-          // Track reckless collision fouls when a lunging tackler hits an opponent off the ball
-          if (a.teamId !== b.teamId && state.foulCooldown <= 0) {
-            const fouler = a.tackleTimer > 0 && ball.ownerId !== a.id ? a : (b.tackleTimer > 0 && ball.ownerId !== b.id ? b : null);
-            if (fouler) {
-              state.stats.fouls[fouler.teamId] += 1;
-              const fStat = getPlayerStat(fouler.id);
-              if (fStat) fStat.fouls += 1;
-              state.foulCooldown = 2.4;
-              events.emit('foul', { team: fouler.teamId, playerId: fouler.id });
+          if (a.teamId !== b.teamId) {
+            const evaluateContact = (challenger, victim) => {
+              if (challenger.tackleTimer <= 0 || ball.ownerId === challenger.id) return null;
+              const fromChallengerX = victim.x - challenger.x;
+              const fromChallengerZ = victim.z - challenger.z;
+              const contactDistance = Math.hypot(fromChallengerX, fromChallengerZ) || 1;
+              const nx = fromChallengerX / contactDistance;
+              const nz = fromChallengerZ / contactDistance;
+              const relVx = challenger.vx - victim.vx;
+              const relVz = challenger.vz - victim.vz;
+              const closingSpeed = Math.max(0, relVx * nx + relVz * nz);
+              const relativeSpeed = Math.hypot(relVx, relVz);
+              const tackleSpeed = Math.hypot(challenger.vx, challenger.vz);
+              const approach = tackleSpeed > 0.1
+                ? Math.max(0, Math.min(1, (challenger.vx * nx + challenger.vz * nz) / tackleSpeed))
+                : 0;
+              const victimFacingX = Math.sin(victim.facing);
+              const victimFacingZ = Math.cos(victim.facing);
+              const behindDot = ((challenger.x - victim.x) / contactDistance) * victimFacingX
+                + ((challenger.z - victim.z) / contactDistance) * victimFacingZ;
+              const rearApproach = Math.max(0, Math.min(1, (-behindDot - 0.25) / 0.75));
+              const ballDistance = Math.hypot(challenger.x - ball.x, challenger.z - ball.z);
+              const victimHasBall = ball.ownerId === victim.id;
+              const ballTouchedFirst = ball.ownerId === challenger.id
+                || (ball.lastTouchPlayerId === challenger.id && ballDistance < 1.1);
+              const victimAttackDir = TEAMS[victim.teamId].attackDir;
+              let nearestOpponent = Infinity;
+              for (const opponent of players) {
+                if (opponent.teamId === victim.teamId || opponent.sentOff) continue;
+                nearestOpponent = Math.min(nearestOpponent, Math.hypot(opponent.x - victim.x, opponent.z - victim.z));
+              }
+              const contactIntensity = Math.max(closingSpeed, relativeSpeed * 0.42);
+              const incidentId = `${challenger.tackleIncidentId ?? `${state.half}:${challenger.id}:fallback`}:${victim.id}`;
+              const incident = {
+                incidentId,
+                actualContact: dist < minSep,
+                tackleActive: challenger.tackleTimer > 0,
+                tackleSpeed,
+                contactIntensity,
+                approach,
+                rearApproach,
+                ballDistance,
+                ballTouchedFirst,
+                victimHasBall,
+                victimImpeded: victimHasBall && closingSpeed > 1.8 && relativeSpeed > 2.2,
+                tacticalFoul: victimHasBall && victim.x * victimAttackDir > 8 && nearestOpponent > 3.5,
+                attackingOpportunity: victimHasBall && victim.x * victimAttackDir > 7,
+                openPossessionAdvantage: victimHasBall && (victim.vx * victimAttackDir > 1.8 || nearestOpponent > 6),
+              };
+              const evaluation = scoreFoulIncident(incident, officials.personality);
+              return { challenger, victim, incident, evaluation };
+            };
+
+            const candidates = [evaluateContact(a, b), evaluateContact(b, a)]
+              .filter(Boolean)
+              .sort((left, right) => right.evaluation.score - left.evaluation.score);
+            const chosen = candidates[0];
+            if (chosen) {
+              const attack = chosen.incident.victimHasBall ? chosen.victim : null;
+              officials.processIncident(chosen.challenger, {
+                victim: chosen.victim,
+                incident: chosen.incident,
+                evaluation: chosen.evaluation,
+                attack,
+                reason: chosen.evaluation.severity === 'serious' ? 'serious foul play' : (chosen.evaluation.severity === 'reckless' ? 'reckless challenge' : 'mistimed challenge'),
+              });
             }
           }
           const push = (minSep - dist) * 0.52;
@@ -857,6 +1028,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
   }
 
   function step(dt, input) {
+    advanceFormationTransitions(dt);
     if (state.phase === 'TITLE') {
       // Live background exhibition idle animation so title screen is vibrant 3D stadium
       for (const p of players) {
@@ -864,6 +1036,16 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       }
       stepBallPhysics(ball, dt);
       return;
+    }
+
+    if (offsideLineTimer > 0) {
+      offsideLineTimer = Math.max(0, offsideLineTimer - dt);
+      if (offsideLineTimer === 0) offsideLine.visible = false;
+    }
+
+    if (state.refereeBannerTimer > 0) {
+      state.refereeBannerTimer = Math.max(0, state.refereeBannerTimer - dt);
+      if (state.refereeBannerTimer === 0 && ['REFEREE', 'REFEREE WARNING', 'VAR DECISION'].includes(state.banner.kicker)) state.banner.visible = false;
     }
 
     if (state.phase === 'PREMATCH_INTRO') {
@@ -883,6 +1065,73 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       animatePlayerRig(referee, dt, false);
       if (input?.skipPressed || done) {
         skipCinematic();
+      }
+      return;
+    }
+
+    if (state.phase === 'VAR_REVIEW') {
+      if (input?.replayCamPressed) replay?.cycleCameraMode();
+      if (input?.replayAgainPressed) replay?.replayAgain();
+      if (input?.replayPausePressed) replay?.togglePause();
+      if (input?.replaySlowMoPressed) replay?.toggleSlowMo();
+      const footageDone = replay ? replay.stepReplay(players, referee, ball, dt) : false;
+      if (footageDone) replay?.replayAgain();
+      const outcome = officials.stepReview(dt);
+      if (outcome) {
+        replay?.stopReplay(players, referee, ball);
+        const labels = { goal: outcome.decision === 'goal_disallowed' ? 'GOAL DISALLOWED' : 'GOAL CONFIRMED', penalty: outcome.decision === 'penalty_overturned' ? 'PENALTY OVERTURNED' : 'PENALTY CONFIRMED', direct_red_card: 'RED CARD CONFIRMED', mistaken_identity: outcome.decision === 'mistaken_identity_corrected' ? 'IDENTITY CORRECTED' : 'IDENTITY CONFIRMED' };
+        state.varDecision = outcome.decision === 'no_violation' ? 'NO VIOLATION' : (labels[outcome.type] ?? 'DECISION CONFIRMED');
+        if (outcome.type === 'goal' && outcome.decision === 'goal_disallowed') {
+          const team = outcome.details.team;
+          if (team && state.score[team] > 0) state.score[team] -= 1;
+          const scorer = players.find((p) => p.id === outcome.details.scorerId);
+          if (scorer) {
+            const stats = state.stats.playerStats[scorer.id];
+            if (stats?.goals > 0) stats.goals -= 1;
+          }
+          const assist = players.find((p) => p.id === outcome.details.assistId);
+          const assistStats = assist ? state.stats.playerStats[assist.id] : null;
+          if (assistStats?.assists > 0) assistStats.assists -= 1;
+          const row = state.stats.scorers.at(-1);
+          if (row?.team === team) state.stats.scorers.pop();
+          state.scorePulseTeam = null;
+          state.scorePulseTimer = 0;
+          state.pendingGoalDecision = null;
+          events.emit('goal_disallowed', { team, scorerId: outcome.details.scorerId, score: { ...state.score } });
+          state.phase = 'KICKOFF';
+          state.phaseTimer = MATCH.kickoffFreezeSeconds;
+          state.banner = { visible: true, kicker: 'VAR DECISION', title: 'GOAL DISALLOWED', sub: 'OFFSIDE / FOUL • RESTART AWARDED', away: team === 'away' };
+          placePlayersForKickoff(team === 'home' ? 'away' : 'home');
+        } else if (outcome.type === 'goal') {
+          const pending = state.pendingGoalDecision;
+          if (pending) {
+            events.emit(pending.isLateWinner ? 'match_winner' : 'goal', { ...pending, score: { ...state.score } });
+            state.pendingGoalDecision = null;
+            if (pending.team === 'home') market?.earnReward(1.0, `Goal bonus (${state.lastGoalScorer})`);
+          }
+        } else if (outcome.type === 'penalty' && outcome.decision === 'penalty_overturned') {
+          officials.awardRestart(outcome.details.team === 'home' ? 'away' : 'home', ball.x, ball.z);
+          events.emit('penalty_overturned', outcome.details);
+        } else if (outcome.type === 'direct_red_card' && outcome.decision === 'no_violation') {
+          const player = players.find((p) => p.id === outcome.details.playerId);
+          if (player?.sentOff) {
+            player.sentOff = false;
+            player.x = player.redCardOrigin?.x ?? player.anchor.x;
+            player.z = player.redCardOrigin?.z ?? player.anchor.z;
+            player.redCardOrigin = null;
+            officials.overturnRedCard(player.id);
+            events.emit('red_card_overturned', { team: player.teamId, playerId: player.id });
+          }
+        }
+        if (!(outcome.type === 'goal' && outcome.decision === 'goal_disallowed')) {
+          state.phase = state.reviewResumePhase ?? 'GOAL_CELEBRATION';
+          state.banner = { visible: true, kicker: 'VAR DECISION', title: state.varDecision, sub: outcome.decision === 'no_violation' ? 'NO CLEAR VIOLATION' : 'DECISION STANDS', away: state.lastGoalTeam === 'away' };
+          if (outcome.type !== 'goal') state.refereeBannerTimer = 3.0;
+        }
+      }
+      if (!replay?.isActive()) {
+        for (const p of players) animatePlayerRig(p, dt, false);
+        animatePlayerRig(referee, dt, false);
       }
       return;
     }
@@ -923,6 +1172,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       }
 
       state.clockSeconds += simDt;
+      officials.update(simDt, ball);
       stepPossessionAndControls(input, simDt);
       replay?.recordFrame(players, referee, ball, null);
 
@@ -945,7 +1195,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
       }
 
       // Half-time & Full-time transitions
-      if (state.half === 1 && state.clockSeconds >= MATCH.halfDurationSeconds) {
+      if (state.phase === 'PLAYING' && state.half === 1 && state.clockSeconds >= MATCH.halfDurationSeconds) {
         state.phase = 'HALFTIME';
         state.phaseTimer = MATCH.halftimeSeconds;
         state.banner = {
@@ -957,7 +1207,7 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
         };
         audio.playWhistle(true);
         events.emit('halftime', { score: { ...state.score } });
-      } else if (state.half === 2 && state.clockSeconds >= MATCH.halfDurationSeconds * 2) {
+      } else if (state.phase === 'PLAYING' && state.half === 2 && state.clockSeconds >= MATCH.halfDurationSeconds * 2) {
         state.phase = 'POSTMATCH_CINEMATIC';
         state.banner.visible = false;
         if (state.score.home > state.score.away) {
@@ -1045,9 +1295,13 @@ export function createMatchEngine(scene, stadium, ball, audio, cameraRig, market
     executePass,
     executeLoftedCross,
     executeRisingShot,
+    officials,
+    requestVARReview: (type, details = {}) => officials.requestReview(type, details),
+    resolveVARReview: (decision) => officials.resolveReview(decision),
     handleGoal,
     placePlayersForKickoff,
     setDifficulty,
+    setRefereePersonality,
     setFormation,
     setTacticOption,
     setOpponentClub,

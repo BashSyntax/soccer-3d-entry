@@ -76,21 +76,11 @@ export const DIFFICULTIES = {
 };
 
 export const FORMATIONS = {
-  balanced: {
-    id: 'balanced',
-    label: '1-2-1 BALANCED',
-    homeOffsets: [[-33.2, 0], [-18.5, -8.5], [-18.5, 8.5], [-5.0, 0], [12.0, -5.2], [12.0, 6.2]],
-  },
-  attacking: {
-    id: 'attacking',
-    label: '1-1-3 ATTACK',
-    homeOffsets: [[-33.2, 0], [-16.0, 0], [-4.0, -10.0], [-4.0, 10.0], [14.5, -6.0], [14.5, 6.0]],
-  },
-  counter: {
-    id: 'counter',
-    label: '2-1-2 COUNTER',
-    homeOffsets: [[-33.2, 0], [-22.0, -7.5], [-22.0, 7.5], [-10.0, 0], [10.0, -7.5], [10.0, 7.5]],
-  },
+  '4-3-3': { id: '4-3-3', label: '4-3-3' },
+  '4-4-2': { id: '4-4-2', label: '4-4-2' },
+  '4-2-3-1': { id: '4-2-3-1', label: '4-2-3-1' },
+  '3-5-2': { id: '3-5-2', label: '3-5-2' },
+  '5-3-2': { id: '5-3-2', label: '5-3-2' },
 };
 
 export const TACTIC_OPTIONS = {
@@ -108,6 +98,13 @@ export const TACTIC_OPTIONS = {
     { id: 'defensive', label: 'DEFENSIVE', pushOffset: -5.5 },
     { id: 'balanced', label: 'BALANCED', pushOffset: 0 },
     { id: 'attacking', label: 'ALL-OUT ATTACK', pushOffset: 6.5 },
+  ],
+  style: [
+    { id: 'balanced', label: 'BALANCED STYLE' },
+    { id: 'possession', label: 'POSSESSION' },
+    { id: 'counter', label: 'COUNTERATTACK' },
+    { id: 'wide', label: 'WIDE ATTACK' },
+    { id: 'central', label: 'CENTRAL ATTACK' },
   ],
 };
 

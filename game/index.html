@@ -100,6 +100,13 @@
       </div>
 
       <!-- Cinematic Replay Letterbox Bars -->
+      <section id="var-review-panel" class="var-review-panel hidden" aria-live="polite">
+        <span class="var-brand">VAR • VIDEO ASSISTANT REFEREE</span>
+        <strong id="var-review-title">CHECKING GOAL</strong>
+        <span id="var-review-detail">POSSIBLE OFFSIDE / FOUL</span>
+        <div class="var-checking"><i></i><i></i><i></i><i></i></div>
+        <small>SIMPLIFIED MATCH REVIEW</small>
+      </section>
       <div id="replay-letterbox-top" class="replay-letterbox top hidden"></div>
       <div id="replay-letterbox-bottom" class="replay-letterbox bottom hidden"></div>
 
@@ -113,7 +120,7 @@
       <section id="replay-dock" class="hud-panel replay-dock hidden">
         <div class="replay-meta-row">
           <div>
-            <span class="replay-kicker">GOAL REPLAY</span>
+            <span id="replay-kicker" class="replay-kicker">GOAL REPLAY</span>
             <strong id="replay-scorer-line" class="replay-scorer-line">K. VARGAS #10 • ASSIST: L. FERREIRA #8</strong>
             <span id="replay-timecode" class="replay-timecode">00:00.0 / 00:12.0</span>
           </div>
@@ -425,11 +432,13 @@
             <div class="panel-box">
               <div class="section-heading">MANUAL TACTICS BOARD</div>
               <div class="tactic-block">
-                <span class="setting-label">FORMATION SHAPE</span>
+                <span class="setting-label">FORMATION SHAPE • COMPACT 6-A-SIDE PROJECTION</span>
                 <div class="pill-row left-align" id="title-form-pills">
-                  <button class="choice-pill active" data-form="balanced" type="button">1-2-1 BALANCED</button>
-                  <button class="choice-pill" data-form="attacking" type="button">1-1-3 ATTACK</button>
-                  <button class="choice-pill" data-form="counter" type="button">2-1-2 COUNTER</button>
+                  <button class="choice-pill active" data-form="4-3-3" type="button">4-3-3</button>
+                  <button class="choice-pill" data-form="4-4-2" type="button">4-4-2</button>
+                  <button class="choice-pill" data-form="4-2-3-1" type="button">4-2-3-1</button>
+                  <button class="choice-pill" data-form="3-5-2" type="button">3-5-2</button>
+                  <button class="choice-pill" data-form="5-3-2" type="button">5-3-2</button>
                 </div>
               </div>
               <div class="tactic-block">
@@ -454,6 +463,24 @@
                   <button class="choice-pill" data-tactic-cat="mentality" data-tactic-val="defensive" type="button">DEFENSIVE</button>
                   <button class="choice-pill active" data-tactic-cat="mentality" data-tactic-val="balanced" type="button">BALANCED</button>
                   <button class="choice-pill" data-tactic-cat="mentality" data-tactic-val="attacking" type="button">ALL-OUT ATTACK</button>
+                </div>
+              </div>
+              <div class="tactic-block">
+                <span class="setting-label">ATTACKING STYLE</span>
+                <div class="pill-row left-align">
+                  <button class="choice-pill active" data-tactic-cat="style" data-tactic-val="balanced" type="button">BALANCED</button>
+                  <button class="choice-pill" data-tactic-cat="style" data-tactic-val="possession" type="button">POSSESSION</button>
+                  <button class="choice-pill" data-tactic-cat="style" data-tactic-val="counter" type="button">COUNTERATTACK</button>
+                  <button class="choice-pill" data-tactic-cat="style" data-tactic-val="wide" type="button">WIDE</button>
+                  <button class="choice-pill" data-tactic-cat="style" data-tactic-val="central" type="button">CENTRAL</button>
+                </div>
+              </div>
+              <div class="tactic-block">
+                <span class="setting-label">REFEREE PERSONALITY</span>
+                <div class="pill-row left-align">
+                  <button class="choice-pill" data-referee="strict" type="button">STRICT</button>
+                  <button class="choice-pill active" data-referee="balanced" type="button">BALANCED</button>
+                  <button class="choice-pill" data-referee="lenient" type="button">LENIENT</button>
                 </div>
               </div>
               <div id="swap-status-note" class="market-log">Select a Starter, then click any Bench player to swap them live into the 3D lineup.</div>
@@ -609,11 +636,31 @@
             </div>
           </div>
           <div class="setting-group">
-            <span class="setting-label">FORMATION</span>
+            <span class="setting-label">FORMATION • COMPACT 6-A-SIDE PROJECTION</span>
             <div class="pill-row">
-              <button class="choice-pill active" data-form="balanced" type="button">1-2-1 BALANCED</button>
-              <button class="choice-pill" data-form="attacking" type="button">1-1-3 ATTACK</button>
-              <button class="choice-pill" data-form="counter" type="button">2-1-2 COUNTER</button>
+              <button class="choice-pill active" data-form="4-3-3" type="button">4-3-3</button>
+              <button class="choice-pill" data-form="4-4-2" type="button">4-4-2</button>
+              <button class="choice-pill" data-form="4-2-3-1" type="button">4-2-3-1</button>
+              <button class="choice-pill" data-form="3-5-2" type="button">3-5-2</button>
+              <button class="choice-pill" data-form="5-3-2" type="button">5-3-2</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <span class="setting-label">ATTACKING STYLE</span>
+            <div class="pill-row">
+              <button class="choice-pill active" data-tactic-cat="style" data-tactic-val="balanced" type="button">BALANCED</button>
+              <button class="choice-pill" data-tactic-cat="style" data-tactic-val="possession" type="button">POSSESSION</button>
+              <button class="choice-pill" data-tactic-cat="style" data-tactic-val="counter" type="button">COUNTERATTACK</button>
+              <button class="choice-pill" data-tactic-cat="style" data-tactic-val="wide" type="button">WIDE</button>
+              <button class="choice-pill" data-tactic-cat="style" data-tactic-val="central" type="button">CENTRAL</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <span class="setting-label">REFEREE PERSONALITY</span>
+            <div class="pill-row">
+              <button class="choice-pill" data-referee="strict" type="button">STRICT</button>
+              <button class="choice-pill active" data-referee="balanced" type="button">BALANCED</button>
+              <button class="choice-pill" data-referee="lenient" type="button">LENIENT</button>
             </div>
           </div>
           <div class="setting-group">
